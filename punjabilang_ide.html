@@ -1,0 +1,2936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PunjabiLang Compiler IDE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #FFFFFF;
+      --bg-sidebar: #F6F6F6;
+      --bg-panel: #FFFFFF;
+      --bg-elevated: #F2F2F2;
+      --bg-hover: #EAEAEA;
+      --ink: #111111;
+      --ink-soft: #333333;
+      --ink-muted: #666666;
+      --border: #DCDCDC;
+      --border-strong: #111111;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+      --sidebar-width: 224px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* App Shell Layout */
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar Navigation */
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+      transition: width 0.2s ease, min-width 0.2s ease;
+    }
+
+    .sidebar-brand {
+      padding: 18px 16px 15px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+
+    .version-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-base);
+      border: 1px solid var(--border-strong);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .nav-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      padding: 14px 16px 6px;
+    }
+
+    .nav-list {
+      list-style: none;
+      padding: 4px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      border-left: 3px solid transparent;
+      cursor: pointer;
+      color: var(--ink-soft);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item:hover:not(.disabled):not(.active) {
+      background-color: var(--bg-hover);
+      color: var(--ink);
+    }
+
+    .nav-item.active {
+      background-color: var(--bg-base);
+      color: var(--ink);
+      border-left-color: var(--ink);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+
+    .nav-item.disabled {
+      color: var(--ink-muted);
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .nav-item.disabled:hover {
+      background-color: var(--bg-hover);
+      opacity: 0.75;
+    }
+
+    .nav-step {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      flex-shrink: 0;
+      color: var(--ink-muted);
+    }
+
+    .nav-item.active .nav-step {
+      color: var(--ink);
+    }
+
+    .nav-label {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-lock {
+      font-size: 11px;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .nav-item.disabled::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%);
+      background-color: var(--ink);
+      color: var(--bg-base);
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 400;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+
+    .nav-item.disabled:hover::after {
+      opacity: 1;
+    }
+
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* Main Content Area */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-base);
+    }
+
+    /* Header Bar */
+    .header-bar {
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--bg-base);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .breadcrumb-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .breadcrumb {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .breadcrumb span {
+      color: var(--ink-muted);
+      font-weight: 400;
+      margin: 0 6px;
+    }
+
+    .phase-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+
+    .header-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    /* Workspace Split */
+    .workspace-content {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 20px 16px;
+      overflow: hidden;
+      background-color: #FAFAFA;
+    }
+
+    /* Editor Panel */
+    .editor-panel {
+      flex: 0 0 36%;
+      min-height: 170px;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .panel-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 14px;
+      background-color: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .file-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 3px;
+    }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .select-control {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+      background-color: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 10px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .select-control:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 1px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background-color: var(--ink);
+      color: var(--bg-base);
+      border-color: var(--ink);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--ink-soft);
+    }
+
+    .btn-muted {
+      background-color: var(--bg-base);
+      color: var(--ink-soft);
+      border-color: var(--border);
+    }
+
+    .btn-muted:hover {
+      color: var(--ink);
+      background-color: var(--bg-hover);
+      border-color: #BDBDBD;
+    }
+
+    .editor-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      background-color: var(--bg-base);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      width: 46px;
+      padding: 10px 10px 10px 0;
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .line-numbers div {
+      height: 20.8px;
+    }
+
+    .code-textarea {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      padding: 10px 14px;
+      background-color: var(--bg-base);
+      color: var(--ink);
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    /* Syntax Controls Bar (shown in Phase 2) */
+    .syntax-controls {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 14px;
+      background-color: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .syntax-controls.visible {
+      display: flex;
+    }
+
+    .syntax-control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .derivation-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    /* Tabs Panel */
+    .tabs-panel {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .tabs-panel.visible {
+      display: flex;
+    }
+
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 12px;
+      background-color: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 13px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+      background-color: rgba(0, 0, 0, 0.03);
+    }
+
+    .tab-btn:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: -2px;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--ink);
+    }
+
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background-color: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .tab-btn[aria-selected="true"] .tab-count {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg-base);
+    }
+
+    .tab-count.has-errors {
+      background-color: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg-base);
+    }
+
+    .tab-content-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-pane {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .table-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    /* Data Tables */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    table.data-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background-color: var(--bg-elevated);
+    }
+
+    table.data-table th {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.data-table td {
+      padding: 7px 12px;
+      border-bottom: 1px solid #EBEBEB;
+      vertical-align: middle;
+    }
+
+    table.data-table tbody tr:hover {
+      background-color: #F7F7F7;
+    }
+
+    .mono-cell {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    .muted-cell {
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .conflict-cell {
+      background-color: #EFEFEF;
+      font-weight: 700;
+    }
+
+    /* Monochrome Token Type Badges */
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 3px;
+      letter-spacing: 0.03em;
+      border: 1px solid transparent;
+    }
+
+    .badge-KEYWORD { color: #FFFFFF; background-color: #111111; border-color: #111111; }
+    .badge-IDENTIFIER { color: #111111; background-color: #FFFFFF; border-color: #111111; }
+    .badge-NUMBER { color: #111111; background-color: #EBEBEB; border-color: #CCCCCC; }
+    .badge-OPERATOR { color: #222222; background-color: #F7F7F7; border: 1px dashed #888888; }
+    .badge-DELIMITER { color: #666666; background-color: #FFFFFF; border-color: #D4D4D4; }
+    .badge-STRING { color: #111111; background-color: #E2E2E2; border-color: #AAAAAA; }
+    .badge-TERMINATOR { color: #FFFFFF; background-color: #444444; border-color: #111111; }
+    .badge-scope-global { color: #FFFFFF; background-color: #111111; }
+    .badge-scope-local { color: #111111; background-color: #FFFFFF; border-color: #111111; }
+
+    /* Summary Footer Bar */
+    .summary-bar {
+      padding: 8px 14px;
+      background-color: var(--bg-sidebar);
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .summary-bar strong { color: var(--ink); }
+    .summary-sep { color: var(--border); }
+
+    /* Empty & Status States */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      color: var(--ink-muted);
+      gap: 6px;
+    }
+
+    .empty-state-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+
+    .empty-state-text {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+    }
+
+    .status-banner {
+      margin: 12px 14px 4px;
+      padding: 10px 14px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--ink);
+      border-radius: 4px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .success-state {
+      margin: 18px;
+      padding: 14px 18px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--ink);
+      border-radius: 4px;
+      color: var(--ink);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Error Cards */
+    .error-list {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .error-card {
+      background-color: var(--bg-base);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ink);
+      border-radius: 4px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .error-card.warning-card {
+      border-left-color: #777777;
+      background-color: #FAFAFA;
+    }
+
+    .error-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .error-msg-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+
+    .severity-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background-color: var(--ink);
+      color: var(--bg-base);
+    }
+
+    .warning-card .severity-tag {
+      background-color: var(--bg-elevated);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+
+    .error-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .loc-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      background-color: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .error-fix {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .error-fix strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Two-column split for Grammar + FIRST/FOLLOW */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 14px;
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .sub-card {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background-color: var(--bg-base);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+      height: 100%;
+    }
+
+    .sub-card-header {
+      padding: 8px 12px;
+      background-color: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    /* SVG Canvas Wrapper */
+    .svg-stage {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px;
+      background-color: #FFFFFF;
+    }
+
+    .dfa-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background-color: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: var(--bg-sidebar); }
+    ::-webkit-scrollbar-thumb { background: #CCCCCC; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #999999; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      :root { --sidebar-width: 60px; }
+      .sidebar-brand { padding: 14px 8px; text-align: center; }
+      .brand-title, .brand-subtitle, .nav-section-label, .nav-label, .nav-lock, .sidebar-footer { display: none; }
+      .brand-row { justify-content: center; }
+      .nav-item { justify-content: center; padding: 10px 0; }
+      .nav-step { width: auto; }
+      .split-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar Navigation -->
+    <aside class="sidebar" aria-label="Compiler Phases">
+      <div class="sidebar-brand">
+        <div class="brand-row">
+          <span class="brand-title">PunjabiLang</span>
+          <span class="version-chip">v1.0</span>
+        </div>
+        <div class="brand-subtitle">Compiler IDE</div>
+      </div>
+
+      <div class="nav-section-label">Compiler Pipeline</div>
+      <ul class="nav-list">
+        <li id="nav-lexical" class="nav-item active" tabindex="0" aria-current="page" title="Lexical Analyzer">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9 3l-2 10"/></svg>
+          </span>
+          <span class="nav-label">Lexical Analyzer</span>
+        </li>
+        <li id="nav-syntax" class="nav-item" tabindex="0" title="Syntax Analyzer">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="3" r="1.5"/><circle cx="4" cy="13" r="1.5"/><circle cx="12" cy="13" r="1.5"/><path d="M8 4.5V8M8 8L4 11.5M8 8l4 3.5"/></svg>
+          </span>
+          <span class="nav-label">Syntax Analyzer</span>
+        </li>
+        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Semantic Analyzer">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8L11 6.2"/></svg>
+          </span>
+          <span class="nav-label">Semantic Analyzer</span>
+          <span class="nav-lock" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
+          </span>
+        </li>
+        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Intermediate Code">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6.5h6M5 9.5h4"/></svg>
+          </span>
+          <span class="nav-label">Intermediate Code</span>
+          <span class="nav-lock" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
+          </span>
+        </li>
+        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Code Generator">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h7M3 12h10"/></svg>
+          </span>
+          <span class="nav-label">Code Generator</span>
+          <span class="nav-lock" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
+          </span>
+        </li>
+        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Target Code">
+          <span class="nav-step" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 6h4v4H6z"/></svg>
+          </span>
+          <span class="nav-label">Target Code</span>
+          <span class="nav-lock" aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
+          </span>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        Teaching Edition &bull; Phases 1–2 Active
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Header Bar -->
+      <header class="header-bar">
+        <div class="header-left">
+          <div class="breadcrumb-row">
+            <h1 id="header-breadcrumb" class="breadcrumb">Compiler IDE <span>/</span> Lexical Analyzer</h1>
+            <span id="header-phase-badge" class="phase-badge">Phase 1 of 6</span>
+          </div>
+          <p id="header-desc" class="header-desc">Tokenizes PunjabiLang source code into classified tokens for parser consumption.</p>
+        </div>
+      </header>
+
+      <!-- Workspace Content -->
+      <div class="workspace-content">
+        <!-- Shared Code Editor Panel -->
+        <section class="editor-panel" aria-label="PunjabiLang Code Editor">
+          <div class="panel-titlebar">
+            <div class="panel-title">
+              <span>PunjabiLang Editor</span>
+              <span class="file-pill">main.pj</span>
+              <select id="sample-select" class="select-control" aria-label="Sample Code Preset">
+                <option value="basic">Sample: Basic Program</option>
+                <option value="arithmetic">Sample: Arithmetic Expr</option>
+                <option value="multi">Sample: Multi-Statement</option>
+                <option value="simple_expr">Sample: Expression Only</option>
+              </select>
+            </div>
+            <div class="editor-actions">
+              <button id="run-lexer-btn" class="btn btn-primary" type="button">
+                <span aria-hidden="true">▶</span> Run Lexer
+              </button>
+              <button id="run-parser-btn" class="btn btn-primary" type="button" style="display: none;">
+                <span aria-hidden="true">▶</span> Run Parser
+              </button>
+              <button id="reset-btn" class="btn btn-muted" type="button">
+                <span aria-hidden="true">⟳</span> Reset
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-body">
+            <div id="line-numbers" class="line-numbers" aria-hidden="true"></div>
+            <textarea
+              id="code-editor"
+              class="code-textarea"
+              spellcheck="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              aria-label="PunjabiLang Source Code"
+            ></textarea>
+          </div>
+        </section>
+
+        <!-- Syntax Analyzer Controls Bar (Phase 2 only) -->
+        <section id="syntax-controls" class="syntax-controls" aria-label="Parser Strategy Selection">
+          <div class="syntax-control-group">
+            <label class="control-label" for="parser-category">Strategy</label>
+            <select id="parser-category" class="select-control">
+              <option value="top_down">Top-Down (Leftmost Derivation)</option>
+              <option value="bottom_up">Bottom-Up (Rightmost Derivation / SR)</option>
+            </select>
+
+            <label class="control-label" for="parser-method">Parser</label>
+            <select id="parser-method" class="select-control">
+              <option value="recursive">Recursive Descent</option>
+              <option value="ll1">Non-Recursive LL(1)</option>
+            </select>
+          </div>
+          <div class="syntax-control-group">
+            <span id="derivation-indicator" class="derivation-pill">Leftmost Derivation &bull; Top-Down</span>
+          </div>
+        </section>
+
+        <!-- Phase 1: Lexical Analyzer Tabs Panel -->
+        <section id="lexical-tabs-panel" class="tabs-panel visible" aria-label="Lexer Output">
+          <div class="tab-bar" role="tablist" aria-label="Lexical Analysis Views">
+            <button id="tab-btn-tokenizer" class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-pane-tokenizer" type="button">
+              Tokenizer <span id="count-tokens" class="tab-count">0</span>
+            </button>
+            <button id="tab-btn-errors" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-errors" type="button">
+              Error Handler <span id="count-errors" class="tab-count">0</span>
+            </button>
+            <button id="tab-btn-symbols" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-symbols" type="button">
+              Symbol Table <span id="count-symbols" class="tab-count">0</span>
+            </button>
+            <button id="tab-btn-dfa" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-dfa" type="button">
+              Linewise DFA
+            </button>
+            <button id="tab-btn-keywords" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-keywords" type="button">
+              Keywords <span class="tab-count">32</span>
+            </button>
+          </div>
+
+          <div class="tab-content-area">
+            <div id="tab-pane-tokenizer" class="tab-pane active" role="tabpanel" aria-labelledby="tab-btn-tokenizer">
+              <div id="tokenizer-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Ready</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Lexer</strong> to tokenize your code</div>
+                </div>
+              </div>
+              <div id="tokenizer-summary" class="summary-bar" style="display: none;"></div>
+            </div>
+
+            <div id="tab-pane-errors" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-errors">
+              <div id="errors-content" class="error-list">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Diagnostics</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Lexer</strong> to inspect lexical errors</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tab-pane-symbols" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-symbols">
+              <div id="symbols-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Symbols</div>
+                  <div class="empty-state-text">Run the lexer to populate the symbol table</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tab-pane-dfa" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-dfa">
+              <div class="dfa-toolbar">
+                <span class="control-label">Linewise Lexical DFA Trace</span>
+                <select id="dfa-line-select" class="select-control" aria-label="Select line for DFA">
+                  <option value="0">Run Lexer to select a line</option>
+                </select>
+              </div>
+              <div id="lex-dfa-content" class="svg-stage">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Automaton</div>
+                  <div class="empty-state-text">Run the lexer to view the linewise DFA for your code</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="tab-pane-keywords" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-keywords">
+              <div id="keywords-content" class="table-scroll"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Phase 2: Syntax Analyzer Tabs Panel -->
+        <section id="syntax-tabs-panel" class="tabs-panel" aria-label="Syntax Analyzer Output">
+          <div class="tab-bar" role="tablist" aria-label="Syntax Analysis Views">
+            <button id="stab-btn-grammar" class="tab-btn" role="tab" aria-selected="true" aria-controls="stab-pane-grammar" type="button">
+              Grammar &amp; FIRST/FOLLOW
+            </button>
+            <button id="stab-btn-dfa" class="tab-btn" role="tab" aria-selected="false" aria-controls="stab-pane-dfa" type="button">
+              DFA / Automaton
+            </button>
+            <button id="stab-btn-table" class="tab-btn" role="tab" aria-selected="false" aria-controls="stab-pane-table" type="button">
+              Parsing Table
+            </button>
+            <button id="stab-btn-stack" class="tab-btn" role="tab" aria-selected="false" aria-controls="stab-pane-stack" type="button">
+              Stack &amp; Derivation <span id="count-steps" class="tab-count">0</span>
+            </button>
+            <button id="stab-btn-tree" class="tab-btn" role="tab" aria-selected="false" aria-controls="stab-pane-tree" type="button">
+              Parse Tree
+            </button>
+          </div>
+
+          <div class="tab-content-area">
+            <div id="stab-pane-grammar" class="tab-pane active" role="tabpanel" aria-labelledby="stab-btn-grammar">
+              <div id="syntax-grammar-content" class="split-grid">
+                <div class="empty-state" style="grid-column: 1 / -1;">
+                  <div class="empty-state-tag">Grammar</div>
+                  <div class="empty-state-text">Select a parser strategy and click <strong>▶ Run Parser</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="stab-pane-dfa" class="tab-pane" role="tabpanel" aria-labelledby="stab-btn-dfa">
+              <div id="syntax-dfa-content" class="svg-stage">
+                <div class="empty-state">
+                  <div class="empty-state-tag">DFA</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Parser</strong> to generate the parser DFA / call graph</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="stab-pane-table" class="tab-pane" role="tabpanel" aria-labelledby="stab-btn-table">
+              <div id="syntax-table-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Table</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Parser</strong> to build the parsing table</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="stab-pane-stack" class="tab-pane" role="tabpanel" aria-labelledby="stab-btn-stack">
+              <div id="syntax-stack-banner"></div>
+              <div id="syntax-stack-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Stack</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Parser</strong> to trace stack &amp; derivation steps</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="stab-pane-tree" class="tab-pane" role="tabpanel" aria-labelledby="stab-btn-tree">
+              <div id="syntax-tree-content" class="svg-stage">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Parse Tree</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Parser</strong> to render the parse tree</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // Sample Programs
+      // =========================================================================
+      const SAMPLES = {
+        basic: [
+          'shuru',
+          '',
+          'chal ank x = 10 mukya',
+          'chal ank y = 20 mukya',
+          'chal dasham result = 0.0 mukya',
+          '',
+          'je (x > y):',
+          '    chhapo "x vadha hai" mukya',
+          'nahin_ta:',
+          '    chhapo "y vadha hai" mukya',
+          '',
+          'jadon_tak (x != 0):',
+          '    x = x - 1 mukya',
+          '',
+          'kamm jodo(ank a, ank b):',
+          '    vapasi a + b mukya',
+          '',
+          'khatam'
+        ].join('\n'),
+        arithmetic: [
+          'shuru',
+          'chal ank x = 10 + 20 * 2 mukya',
+          'chal dasham y = (x - 5) / 3 mukya',
+          'chhapo y mukya',
+          'khatam'
+        ].join('\n'),
+        multi: [
+          'shuru',
+          'chal ank a = 5 mukya',
+          'chal ank b = a + 3 * 4 mukya',
+          'b = b - 1 mukya',
+          'chhapo b mukya',
+          'khatam'
+        ].join('\n'),
+        simple_expr: 'chal ank result = (10 + 20) * 3 mukya'
+      };
+
+      const RESERVED_WORDS = new Set([
+        'je', 'nahin_ta_je', 'nahin_ta', 'chuno', 'surat', 'hor',
+        'jadon_tak', 'har', 'vich', 'ton', 'tak', 'karo', 'roko',
+        'agla', 'kamm', 'vapasi', 'chhapo', 'pucho', 'sach', 'jhooth',
+        'ate', 'jan', 'na', 'ank', 'dasham', 'likhat', 'akhar',
+        'sach_jhooth', 'chal', 'shuru', 'khatam', 'mukya'
+      ]);
+
+      const DATA_TYPES = new Set(['ank', 'dasham', 'likhat', 'akhar', 'sach_jhooth']);
+      const MULTI_CHAR_OPERATORS = ['>=', '<=', '==', '!='];
+      const SINGLE_CHAR_OPERATORS = new Set(['+', '-', '*', '/', '%', '>', '<', '=']);
+      const DELIMITERS = new Set(['(', ')', '[', ']', '{', '}', ',', ':', '"', "'"]);
+      const NO_TERMINATOR_KEYWORDS = new Set([
+        'shuru', 'khatam', 'je', 'nahin_ta_je', 'nahin_ta',
+        'chuno', 'surat', 'hor', 'jadon_tak', 'har', 'kamm'
+      ]);
+
+      const KEYWORD_DOCS = [
+        { kw: 'shuru', cat: 'Program', meaning: 'Start of program', example: 'shuru' },
+        { kw: 'khatam', cat: 'Program', meaning: 'End of program', example: 'khatam' },
+        { kw: 'mukya', cat: 'Terminator', meaning: 'End of statement (semicolon)', example: 'chal ank x = 10 mukya' },
+        { kw: 'chal', cat: 'Declaration', meaning: 'Declare a variable', example: 'chal ank x = 10 mukya' },
+        { kw: 'ank', cat: 'Data Type', meaning: 'Integer number (int)', example: 'chal ank x = 10 mukya' },
+        { kw: 'dasham', cat: 'Data Type', meaning: 'Decimal / float number', example: 'chal dasham r = 0.0 mukya' },
+        { kw: 'likhat', cat: 'Data Type', meaning: 'Text / string', example: 'chal likhat s = "hi" mukya' },
+        { kw: 'akhar', cat: 'Data Type', meaning: 'Single character (char)', example: "chal akhar c = 'a' mukya" },
+        { kw: 'sach_jhooth', cat: 'Data Type', meaning: 'Boolean (true/false)', example: 'chal sach_jhooth ok = sach mukya' },
+        { kw: 'sach', cat: 'Literal', meaning: 'Boolean true', example: 'ok = sach mukya' },
+        { kw: 'jhooth', cat: 'Literal', meaning: 'Boolean false', example: 'ok = jhooth mukya' },
+        { kw: 'je', cat: 'Control Flow', meaning: 'if condition', example: 'je (x > y):' },
+        { kw: 'nahin_ta_je', cat: 'Control Flow', meaning: 'else if condition', example: 'nahin_ta_je (x == y):' },
+        { kw: 'nahin_ta', cat: 'Control Flow', meaning: 'else branch', example: 'nahin_ta:' },
+        { kw: 'chuno', cat: 'Control Flow', meaning: 'switch statement', example: 'chuno (choice):' },
+        { kw: 'surat', cat: 'Control Flow', meaning: 'switch case branch', example: 'surat 1:' },
+        { kw: 'hor', cat: 'Control Flow', meaning: 'switch default branch', example: 'hor:' },
+        { kw: 'jadon_tak', cat: 'Loop', meaning: 'while loop', example: 'jadon_tak (x != 0):' },
+        { kw: 'har', cat: 'Loop', meaning: 'for-each / for loop', example: 'har i vich 1 ton 10:' },
+        { kw: 'vich', cat: 'Loop', meaning: 'in (iteration target)', example: 'har i vich list:' },
+        { kw: 'ton', cat: 'Loop', meaning: 'from (range start)', example: '1 ton 10' },
+        { kw: 'tak', cat: 'Loop', meaning: 'to / until (range end)', example: '1 tak 10' },
+        { kw: 'karo', cat: 'Loop', meaning: 'do (do-while block)', example: 'karo:' },
+        { kw: 'roko', cat: 'Loop', meaning: 'break out of loop', example: 'roko mukya' },
+        { kw: 'agla', cat: 'Loop', meaning: 'continue to next iteration', example: 'agla mukya' },
+        { kw: 'kamm', cat: 'Function', meaning: 'Define a function', example: 'kamm jodo(ank a, ank b):' },
+        { kw: 'vapasi', cat: 'Function', meaning: 'return value from function', example: 'vapasi a + b mukya' },
+        { kw: 'chhapo', cat: 'I/O', meaning: 'print output', example: 'chhapo "hello" mukya' },
+        { kw: 'pucho', cat: 'I/O', meaning: 'read user input', example: 'pucho x mukya' },
+        { kw: 'ate', cat: 'Logic', meaning: 'Logical AND', example: 'je (a > 0 ate b > 0):' },
+        { kw: 'jan', cat: 'Logic', meaning: 'Logical OR', example: 'je (a == 0 jan b == 0):' },
+        { kw: 'na', cat: 'Logic', meaning: 'Logical NOT', example: 'je (na ok):' }
+      ];
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          }
+        }
+        return dp[m][n];
+      }
+
+      function findClosestKeyword(word) {
+        let bestWord = null, bestDist = Infinity;
+        for (const kw of RESERVED_WORDS) {
+          const dist = levenshtein(word, kw);
+          const maxAllowed = kw.length <= 4 ? 1 : 2;
+          if (dist <= maxAllowed && dist < bestDist) {
+            bestDist = dist;
+            bestWord = kw;
+          }
+        }
+        return bestWord;
+      }
+
+      // =========================================================================
+      // Phase 1: Lexical Analyzer
+      // =========================================================================
+      function runPunjabiLexer(source) {
+        const tokens = [];
+        const errors = [];
+        const lines = source.split(/\r?\n/);
+
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+          const lineNum = lineIdx + 1;
+          const line = lines[lineIdx];
+          let col = 0;
+
+          while (col < line.length) {
+            const ch = line[col];
+            if (ch === ' ' || ch === '\t') { col++; continue; }
+            const startCol = col + 1;
+
+            if (ch === '"') {
+              let endCol = col + 1, closed = false;
+              while (endCol < line.length) {
+                if (line[endCol] === '\\' && endCol + 1 < line.length) { endCol += 2; continue; }
+                if (line[endCol] === '"') { closed = true; endCol++; break; }
+                endCol++;
+              }
+              const lexeme = line.slice(col, endCol);
+              if (!closed) {
+                errors.push({
+                  severity: 'error',
+                  message: `Unterminated string literal: ${lexeme}`,
+                  line: lineNum,
+                  column: startCol,
+                  fix: 'Add a closing double quote (") at the end of the string literal.'
+                });
+              } else {
+                tokens.push({ lexeme, type: 'STRING', line: lineNum, column: startCol });
+              }
+              col = endCol;
+              continue;
+            }
+
+            const twoChar = line.slice(col, col + 2);
+            if (MULTI_CHAR_OPERATORS.includes(twoChar)) {
+              tokens.push({ lexeme: twoChar, type: 'OPERATOR', line: lineNum, column: startCol });
+              col += 2;
+              continue;
+            }
+
+            if (SINGLE_CHAR_OPERATORS.has(ch)) {
+              tokens.push({ lexeme: ch, type: 'OPERATOR', line: lineNum, column: startCol });
+              col++;
+              continue;
+            }
+
+            if (DELIMITERS.has(ch)) {
+              tokens.push({ lexeme: ch, type: 'DELIMITER', line: lineNum, column: startCol });
+              col++;
+              continue;
+            }
+
+            if (/[0-9]/.test(ch)) {
+              let endCol = col, hasDot = false;
+              while (endCol < line.length) {
+                const c = line[endCol];
+                if (/[0-9]/.test(c)) endCol++;
+                else if (c === '.' && !hasDot && endCol + 1 < line.length && /[0-9]/.test(line[endCol + 1])) {
+                  hasDot = true; endCol++;
+                } else break;
+              }
+              if (endCol < line.length && /[a-zA-Z_]/.test(line[endCol])) {
+                while (endCol < line.length && /[a-zA-Z0-9_]/.test(line[endCol])) endCol++;
+                const badLexeme = line.slice(col, endCol);
+                errors.push({
+                  severity: 'error',
+                  message: `Invalid numeric/identifier token '${badLexeme}'`,
+                  line: lineNum,
+                  column: startCol,
+                  fix: 'Identifiers cannot start with a digit.'
+                });
+                col = endCol;
+                continue;
+              }
+              tokens.push({ lexeme: line.slice(col, endCol), type: 'NUMBER', line: lineNum, column: startCol });
+              col = endCol;
+              continue;
+            }
+
+            if (/[a-zA-Z_]/.test(ch)) {
+              let endCol = col + 1;
+              while (endCol < line.length && /[a-zA-Z0-9_]/.test(line[endCol])) endCol++;
+              const lexeme = line.slice(col, endCol);
+              let type = 'IDENTIFIER';
+              if (lexeme === 'mukya') type = 'TERMINATOR';
+              else if (RESERVED_WORDS.has(lexeme)) type = 'KEYWORD';
+              tokens.push({ lexeme, type, line: lineNum, column: startCol });
+              col = endCol;
+              continue;
+            }
+
+            errors.push({
+              severity: 'error',
+              message: `Invalid/unknown character '${ch}'`,
+              line: lineNum,
+              column: startCol,
+              fix: `Remove '${ch}' or replace it with a valid PunjabiLang operator or delimiter.`
+            });
+            col++;
+          }
+        }
+
+        const symbolTable = [];
+        const declaredNames = new Set();
+        let currentScope = 'global';
+        let kammIndent = null;
+
+        const tokensByLine = new Map();
+        for (const tok of tokens) {
+          if (!tokensByLine.has(tok.line)) tokensByLine.set(tok.line, []);
+          tokensByLine.get(tok.line).push(tok);
+        }
+
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+          const lineNum = lineIdx + 1;
+          const rawLine = lines[lineIdx];
+          const lineTokens = tokensByLine.get(lineNum) || [];
+          if (lineTokens.length === 0) continue;
+          const firstTok = lineTokens[0];
+          const indent = rawLine.search(/\S/);
+
+          if (currentScope === 'local' && kammIndent !== null && indent <= kammIndent && firstTok.lexeme !== 'kamm') {
+            currentScope = 'global';
+            kammIndent = null;
+          }
+
+          if (firstTok.lexeme === 'kamm' && lineTokens.length >= 2 && lineTokens[1].type === 'IDENTIFIER') {
+            const fnName = lineTokens[1].lexeme;
+            declaredNames.add(fnName);
+            symbolTable.push({ name: fnName, type: 'kamm', scope: 'global', lineDeclared: lineNum, value: 'function' });
+            currentScope = 'local';
+            kammIndent = indent;
+
+            let i = 2;
+            while (i < lineTokens.length && lineTokens[i].lexeme !== ')') {
+              const t = lineTokens[i];
+              if (t.type === 'KEYWORD' && DATA_TYPES.has(t.lexeme) && i + 1 < lineTokens.length && lineTokens[i + 1].type === 'IDENTIFIER') {
+                const paramName = lineTokens[i + 1].lexeme;
+                declaredNames.add(paramName);
+                symbolTable.push({ name: paramName, type: t.lexeme, scope: 'local', lineDeclared: lineNum, value: 'param' });
+                i += 2;
+              } else i++;
+            }
+            continue;
+          }
+
+          if (firstTok.lexeme === 'chal') {
+            let varType = 'auto', nameIdx = 1;
+            if (lineTokens[1] && lineTokens[1].type === 'KEYWORD' && DATA_TYPES.has(lineTokens[1].lexeme)) {
+              varType = lineTokens[1].lexeme;
+              nameIdx = 2;
+            }
+            if (lineTokens[nameIdx] && lineTokens[nameIdx].type === 'IDENTIFIER') {
+              const varName = lineTokens[nameIdx].lexeme;
+              declaredNames.add(varName);
+              let valStr = '—';
+              const eqIdx = lineTokens.findIndex((t, idx) => idx > nameIdx && t.lexeme === '=');
+              if (eqIdx !== -1) {
+                const exprTokens = [];
+                for (let k = eqIdx + 1; k < lineTokens.length; k++) {
+                  if (lineTokens[k].type === 'TERMINATOR') break;
+                  exprTokens.push(lineTokens[k].lexeme);
+                }
+                if (exprTokens.length > 0) valStr = exprTokens.join(' ');
+              }
+              symbolTable.push({ name: varName, type: varType, scope: currentScope, lineDeclared: lineNum, value: valStr });
+            }
+          }
+        }
+
+        for (const [lineNum, lineTokens] of tokensByLine.entries()) {
+          const firstTok = lineTokens[0];
+          const lastTok = lineTokens[lineTokens.length - 1];
+          const isBlockHeader = NO_TERMINATOR_KEYWORDS.has(firstTok.lexeme) || lastTok.lexeme === ':';
+          const hasUnterminatedErrorOnLine = errors.some(e => e.line === lineNum && e.message.startsWith('Unterminated'));
+          if (!isBlockHeader && !hasUnterminatedErrorOnLine && lastTok.type !== 'TERMINATOR') {
+            errors.push({
+              severity: 'warning',
+              message: `Missing 'mukya' terminator at end of statement`,
+              line: lineNum,
+              column: lastTok.column + lastTok.lexeme.length,
+              fix: `Append 'mukya' to the end of line ${lineNum}.`
+            });
+          }
+
+          for (const tok of lineTokens) {
+            if (tok.type === 'IDENTIFIER' && !declaredNames.has(tok.lexeme)) {
+              const closest = findClosestKeyword(tok.lexeme);
+              if (closest) {
+                errors.push({
+                  severity: 'warning',
+                  message: `Unrecognized keyword '${tok.lexeme}'`,
+                  line: tok.line,
+                  column: tok.column,
+                  fix: `Did you mean '${closest}'?`
+                });
+              }
+            }
+          }
+        }
+
+        errors.sort((a, b) => (a.line - b.line) || (a.column - b.column));
+        return { tokens, errors, symbolTable, tokensByLine, lines };
+      }
+
+      // =========================================================================
+      // Phase 2: Grammars & Parser Engines
+      // =========================================================================
+      const EPS = 'ε';
+      const EOF = '$';
+
+      // Grammar 1: Top-Down LL(1) Grammar (left-factored, no left recursion)
+      const LL1_GRAMMAR = {
+        start: 'P',
+        nonTerminals: ['P', 'SL', 'S', 'T', 'PL', 'PL2', 'E', 'E2', 'M', 'M2', 'F', 'R'],
+        productions: [
+          { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
+          { lhs: 'P', rhs: ['S'] },
+          { lhs: 'SL', rhs: ['S', 'SL'] },
+          { lhs: 'SL', rhs: [EPS] },
+          { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['je', '(', 'E', 'R', 'E', ')', ':'] },
+          { lhs: 'S', rhs: ['nahin_ta', ':'] },
+          { lhs: 'S', rhs: ['jadon_tak', '(', 'E', 'R', 'E', ')', ':'] },
+          { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
+          { lhs: 'T', rhs: ['ank'] },
+          { lhs: 'T', rhs: ['dasham'] },
+          { lhs: 'T', rhs: ['likhat'] },
+          { lhs: 'PL', rhs: ['T', 'id', 'PL2'] },
+          { lhs: 'PL', rhs: [EPS] },
+          { lhs: 'PL2', rhs: [',', 'T', 'id', 'PL2'] },
+          { lhs: 'PL2', rhs: [EPS] },
+          { lhs: 'E', rhs: ['M', 'E2'] },
+          { lhs: 'E2', rhs: ['+', 'M', 'E2'] },
+          { lhs: 'E2', rhs: ['-', 'M', 'E2'] },
+          { lhs: 'E2', rhs: [EPS] },
+          { lhs: 'M', rhs: ['F', 'M2'] },
+          { lhs: 'M2', rhs: ['*', 'F', 'M2'] },
+          { lhs: 'M2', rhs: ['/', 'F', 'M2'] },
+          { lhs: 'M2', rhs: [EPS] },
+          { lhs: 'F', rhs: ['(', 'E', ')'] },
+          { lhs: 'F', rhs: ['id'] },
+          { lhs: 'F', rhs: ['num'] },
+          { lhs: 'F', rhs: ['str'] },
+          { lhs: 'R', rhs: ['>'] },
+          { lhs: 'R', rhs: ['<'] },
+          { lhs: 'R', rhs: ['!='] },
+          { lhs: 'R', rhs: ['=='] }
+        ]
+      };
+
+      // Grammar 2: Bottom-Up LR Grammar (left-recursive, clean for LR(0)/SLR(1)/CLR(1)/LALR(1))
+      const LR_GRAMMAR = {
+        start: "P'",
+        nonTerminals: ["P'", 'P', 'SL', 'S', 'T', 'PL', 'E', 'M', 'F', 'R'],
+        productions: [
+          { lhs: "P'", rhs: ['P'] },
+          { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
+          { lhs: 'P', rhs: ['S'] },
+          { lhs: 'SL', rhs: ['SL', 'S'] },
+          { lhs: 'SL', rhs: ['S'] },
+          { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
+          { lhs: 'S', rhs: ['je', '(', 'E', 'R', 'E', ')', ':'] },
+          { lhs: 'S', rhs: ['nahin_ta', ':'] },
+          { lhs: 'S', rhs: ['jadon_tak', '(', 'E', 'R', 'E', ')', ':'] },
+          { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
+          { lhs: 'T', rhs: ['ank'] },
+          { lhs: 'T', rhs: ['dasham'] },
+          { lhs: 'T', rhs: ['likhat'] },
+          { lhs: 'PL', rhs: ['PL', ',', 'T', 'id'] },
+          { lhs: 'PL', rhs: ['T', 'id'] },
+          { lhs: 'E', rhs: ['E', '+', 'M'] },
+          { lhs: 'E', rhs: ['E', '-', 'M'] },
+          { lhs: 'E', rhs: ['M'] },
+          { lhs: 'M', rhs: ['M', '*', 'F'] },
+          { lhs: 'M', rhs: ['M', '/', 'F'] },
+          { lhs: 'M', rhs: ['F'] },
+          { lhs: 'F', rhs: ['(', 'E', ')'] },
+          { lhs: 'F', rhs: ['id'] },
+          { lhs: 'F', rhs: ['num'] },
+          { lhs: 'F', rhs: ['str'] },
+          { lhs: 'R', rhs: ['>'] },
+          { lhs: 'R', rhs: ['<'] },
+          { lhs: 'R', rhs: ['!='] },
+          { lhs: 'R', rhs: ['=='] }
+        ]
+      };
+
+      function mapTokensForParser(tokens) {
+        return tokens.map((tok) => {
+          let terminal = tok.lexeme;
+          if (tok.type === 'IDENTIFIER') terminal = 'id';
+          else if (tok.type === 'NUMBER') terminal = 'num';
+          else if (tok.type === 'STRING') terminal = 'str';
+          return { terminal, lexeme: tok.lexeme, line: tok.line, column: tok.column };
+        });
+      }
+
+      // Compute FIRST and FOLLOW sets algorithmically
+      function computeFirstAndFollow(grammar) {
+        const ntSet = new Set(grammar.nonTerminals);
+        const first = {};
+        const follow = {};
+        const terminals = new Set();
+
+        for (const nt of ntSet) {
+          first[nt] = new Set();
+          follow[nt] = new Set();
+        }
+        follow[grammar.start].add(EOF);
+
+        for (const prod of grammar.productions) {
+          for (const sym of prod.rhs) {
+            if (sym !== EPS && !ntSet.has(sym)) {
+              terminals.add(sym);
+              first[sym] = new Set([sym]);
+            }
+          }
+        }
+
+        function firstOfSeq(seq) {
+          const out = new Set();
+          let allNullable = true;
+          for (const sym of seq) {
+            if (sym === EPS) continue;
+            const sFirst = first[sym] || new Set([sym]);
+            for (const x of sFirst) {
+              if (x !== EPS) out.add(x);
+            }
+            if (!sFirst.has(EPS)) {
+              allNullable = false;
+              break;
+            }
+          }
+          if (allNullable) out.add(EPS);
+          return out;
+        }
+
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const prod of grammar.productions) {
+            const seqFirst = firstOfSeq(prod.rhs);
+            for (const x of seqFirst) {
+              if (!first[prod.lhs].has(x)) {
+                first[prod.lhs].add(x);
+                changed = true;
+              }
+            }
+          }
+        }
+
+        changed = true;
+        while (changed) {
+          changed = false;
+          for (const prod of grammar.productions) {
+            for (let i = 0; i < prod.rhs.length; i++) {
+              const B = prod.rhs[i];
+              if (!ntSet.has(B)) continue;
+              const beta = prod.rhs.slice(i + 1);
+              const betaFirst = firstOfSeq(beta);
+              for (const x of betaFirst) {
+                if (x !== EPS && !follow[B].has(x)) {
+                  follow[B].add(x);
+                  changed = true;
+                }
+              }
+              if (beta.length === 0 || betaFirst.has(EPS)) {
+                for (const x of follow[prod.lhs]) {
+                  if (!follow[B].has(x)) {
+                    follow[B].add(x);
+                    changed = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        return { first, follow, firstOfSeq, terminals: Array.from(terminals), ntSet };
+      }
+
+      // Build LL(1) Parsing Table
+      function buildLL1Table(grammar, ff) {
+        const table = {};
+        const conflicts = [];
+        for (const nt of grammar.nonTerminals) table[nt] = {};
+
+        grammar.productions.forEach((prod, pIdx) => {
+          const rhsFirst = ff.firstOfSeq(prod.rhs);
+          for (const t of rhsFirst) {
+            if (t !== EPS) {
+              if (table[prod.lhs][t] !== undefined) conflicts.push(`${prod.lhs}, ${t}`);
+              table[prod.lhs][t] = pIdx;
+            }
+          }
+          if (rhsFirst.has(EPS)) {
+            for (const f of ff.follow[prod.lhs]) {
+              if (table[prod.lhs][f] !== undefined) conflicts.push(`${prod.lhs}, ${f}`);
+              table[prod.lhs][f] = pIdx;
+            }
+          }
+        });
+        return { table, conflicts };
+      }
+
+      // Run Non-Recursive LL(1) Predictive Parser
+      function runLL1Parser(mappedTokens) {
+        const grammar = LL1_GRAMMAR;
+        const ff = computeFirstAndFollow(grammar);
+        const { table } = buildLL1Table(grammar, ff);
+
+        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
+        const stack = [EOF, grammar.start];
+        const steps = [];
+        let ip = 0;
+
+        // Build parse tree nodes alongside stack
+        const root = { label: grammar.start, children: [] };
+        const nodeStack = [{ label: EOF, children: [] }, root];
+
+        let accepted = false;
+        let errorMsg = null;
+        let guard = 0;
+
+        while (stack.length > 0 && guard++ < 600) {
+          const top = stack[stack.length - 1];
+          const topNode = nodeStack[nodeStack.length - 1];
+          const cur = input[ip];
+          const stackStr = stack.slice().reverse().join(' ');
+          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
+
+          if (top === EOF && cur.terminal === EOF) {
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Leftmost Derivation complete)' });
+            accepted = true;
+            break;
+          }
+
+          if (top === cur.terminal) {
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Match '${cur.lexeme}'` });
+            if (cur.lexeme !== cur.terminal) topNode.label = `${cur.terminal} (${cur.lexeme})`;
+            stack.pop();
+            nodeStack.pop();
+            ip++;
+          } else if (ff.ntSet.has(top)) {
+            const pIdx = table[top] ? table[top][cur.terminal] : undefined;
+            if (pIdx === undefined) {
+              errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at line ${cur.line || '?'} while expanding ${top}`;
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+              break;
+            }
+            const prod = grammar.productions[pIdx];
+            steps.push({
+              step: steps.length + 1,
+              stack: stackStr,
+              input: inputStr,
+              action: `Expand ${prod.lhs} -> ${prod.rhs.join(' ')}`
+            });
+            stack.pop();
+            nodeStack.pop();
+
+            if (prod.rhs[0] === EPS) {
+              topNode.children.push({ label: EPS, children: [] });
+            } else {
+              const childNodes = prod.rhs.map(sym => ({ label: sym, children: [] }));
+              topNode.children.push(...childNodes);
+              for (let k = prod.rhs.length - 1; k >= 0; k--) {
+                stack.push(prod.rhs[k]);
+                nodeStack.push(childNodes[k]);
+              }
+            }
+          } else {
+            errorMsg = `Syntax error: expected '${top}', found '${cur.lexeme}'`;
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+            break;
+          }
+        }
+
+        return {
+          grammar,
+          ff,
+          ll1Table: table,
+          steps,
+          tree: root,
+          accepted,
+          errorMsg,
+          modeLabel: 'Leftmost Derivation • Non-Recursive LL(1)'
+        };
+      }
+
+      // Run Recursive Descent Parser
+      function runRecursiveDescent(mappedTokens) {
+        const grammar = LL1_GRAMMAR;
+        const ff = computeFirstAndFollow(grammar);
+        const { table } = buildLL1Table(grammar, ff);
+
+        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
+        let ip = 0;
+        const steps = [];
+        const callEdges = [];
+        let accepted = true;
+        let errorMsg = null;
+
+        function peek() { return input[ip] || { terminal: EOF, lexeme: EOF }; }
+
+        function parseNT(nt, parentName) {
+          if (!accepted) return { label: nt, children: [] };
+          const cur = peek();
+          if (parentName) callEdges.push(`${parentName}->${nt}`);
+          const pIdx = table[nt] ? table[nt][cur.terminal] : undefined;
+          const restStr = input.slice(ip).map(x => x.terminal).join(' ');
+
+          if (pIdx === undefined) {
+            accepted = false;
+            errorMsg = `Recursive Descent failed in ${nt}() on '${cur.lexeme}' (${cur.terminal})`;
+            steps.push({ step: steps.length + 1, stack: `${nt}()`, input: restStr, action: `ERROR: ${errorMsg}` });
+            return { label: nt, children: [] };
+          }
+
+          const prod = grammar.productions[pIdx];
+          steps.push({
+            step: steps.length + 1,
+            stack: `${nt}()`,
+            input: restStr,
+            action: `${prod.lhs} -> ${prod.rhs.join(' ')}`
+          });
+
+          const node = { label: nt, children: [] };
+          if (prod.rhs[0] === EPS) {
+            node.children.push({ label: EPS, children: [] });
+            return node;
+          }
+
+          for (const sym of prod.rhs) {
+            if (!accepted) break;
+            if (ff.ntSet.has(sym)) {
+              node.children.push(parseNT(sym, nt));
+            } else {
+              const tok = peek();
+              if (tok.terminal === sym) {
+                steps.push({
+                  step: steps.length + 1,
+                  stack: `${nt}() match`,
+                  input: input.slice(ip).map(x => x.terminal).join(' '),
+                  action: `Consume '${tok.lexeme}'`
+                });
+                node.children.push({ label: tok.lexeme === sym ? sym : `${sym} (${tok.lexeme})`, children: [] });
+                ip++;
+              } else {
+                accepted = false;
+                errorMsg = `Expected '${sym}' in ${nt}(), found '${tok.lexeme}'`;
+                steps.push({ step: steps.length + 1, stack: `${nt}()`, input: input.slice(ip).map(x => x.terminal).join(' '), action: `ERROR: ${errorMsg}` });
+                break;
+              }
+            }
+          }
+          return node;
+        }
+
+        const tree = parseNT(grammar.start, null);
+        if (accepted && peek().terminal !== EOF) {
+          accepted = false;
+          errorMsg = `Trailing unparsed token '${peek().lexeme}'`;
+        } else if (accepted) {
+          steps.push({ step: steps.length + 1, stack: 'return', input: EOF, action: 'ACCEPT (Leftmost Derivation complete)' });
+        }
+
+        return {
+          grammar,
+          ff,
+          ll1Table: table,
+          steps,
+          tree,
+          accepted,
+          errorMsg,
+          callEdges: Array.from(new Set(callEdges)),
+          modeLabel: 'Leftmost Derivation • Recursive Descent'
+        };
+      }
+
+      // =========================================================================
+      // Bottom-Up: Operator Precedence (SR Parser)
+      // =========================================================================
+      const OP_GRAMMAR = {
+        start: 'E',
+        nonTerminals: ['E'],
+        productions: [
+          { lhs: 'E', rhs: ['E', '+', 'E'] },
+          { lhs: 'E', rhs: ['E', '-', 'E'] },
+          { lhs: 'E', rhs: ['E', '*', 'E'] },
+          { lhs: 'E', rhs: ['E', '/', 'E'] },
+          { lhs: 'E', rhs: ['(', 'E', ')'] },
+          { lhs: 'E', rhs: ['id'] }
+        ]
+      };
+
+      const OP_PREC_SYMBOLS = ['id', '+', '-', '*', '/', '(', ')', '$'];
+      const OP_PREC_TABLE = {
+        id:  { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
+        '+': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
+        '-': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
+        '*': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
+        '/': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
+        '(': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '=',  '$': '—' },
+        ')': { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
+        '$': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '—',  '$': 'ACC' }
+      };
+
+      function extractExpressionTokens(mappedTokens) {
+        // Find first expression after '=' or 'chhapo' or use entire arithmetic tokens
+        const opTerms = new Set(['id', 'num', '+', '-', '*', '/', '(', ')']);
+        const eqIdx = mappedTokens.findIndex(t => t.terminal === '=');
+        const startIdx = eqIdx !== -1 ? eqIdx + 1 : 0;
+        const expr = [];
+        for (let i = startIdx; i < mappedTokens.length; i++) {
+          const t = mappedTokens[i];
+          if (t.terminal === 'mukya' || t.terminal === 'khatam' || t.terminal === ':') break;
+          if (opTerms.has(t.terminal)) {
+            expr.push({
+              terminal: t.terminal === 'num' ? 'id' : t.terminal,
+              lexeme: t.lexeme
+            });
+          }
+        }
+        if (expr.length === 0) {
+          return [{ terminal: 'id', lexeme: 'x' }, { terminal: '+', lexeme: '+' }, { terminal: 'id', lexeme: '10' }];
+        }
+        return expr;
+      }
+
+      function runOperatorPrecedence(mappedTokens) {
+        const ff = computeFirstAndFollow(OP_GRAMMAR);
+        const expr = extractExpressionTokens(mappedTokens);
+        const input = [...expr, { terminal: '$', lexeme: '$' }];
+        const stack = [{ sym: '$', node: null }];
+        const steps = [];
+        let ip = 0;
+        let accepted = false;
+        let errorMsg = null;
+        let guard = 0;
+
+        function topTerminal() {
+          for (let i = stack.length - 1; i >= 0; i--) {
+            if (stack[i].sym !== 'E') return stack[i].sym;
+          }
+          return '$';
+        }
+
+        while (guard++ < 300) {
+          const a = topTerminal();
+          const b = input[ip].terminal;
+          const rel = OP_PREC_TABLE[a] ? OP_PREC_TABLE[a][b] : '—';
+          const stackStr = stack.map(s => s.sym).join(' ');
+          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
+
+          if (a === '$' && b === '$') {
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Rightmost Derivation in reverse)' });
+            accepted = true;
+            break;
+          }
+
+          if (rel === '<·' || rel === '=') {
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Shift '${input[ip].lexeme}' (${a} ${rel} ${b})` });
+            stack.push({ sym: b, node: { label: input[ip].lexeme === b ? b : `${b} (${input[ip].lexeme})`, children: [] } });
+            ip++;
+          } else if (rel === '·>') {
+            // Reduce handle
+            const topItem = stack[stack.length - 1];
+            if (topItem.sym === 'id') {
+              const popped = stack.pop();
+              stack.push({ sym: 'E', node: { label: 'E', children: [popped.node] } });
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> id (${a} ·> ${b})` });
+            } else if (topItem.sym === ')' && stack.length >= 4 && stack[stack.length - 2].sym === 'E' && stack[stack.length - 3].sym === '(') {
+              const rPar = stack.pop();
+              const eNode = stack.pop();
+              const lPar = stack.pop();
+              stack.push({ sym: 'E', node: { label: 'E', children: [lPar.node, eNode.node, rPar.node] } });
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> ( E ) (${a} ·> ${b})` });
+            } else if (
+              stack.length >= 4 &&
+              stack[stack.length - 1].sym === 'E' &&
+              ['+', '-', '*', '/'].includes(stack[stack.length - 2].sym) &&
+              stack[stack.length - 3].sym === 'E'
+            ) {
+              const right = stack.pop();
+              const op = stack.pop();
+              const left = stack.pop();
+              stack.push({ sym: 'E', node: { label: 'E', children: [left.node, op.node, right.node] } });
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> E ${op.sym} E (${a} ·> ${b})` });
+            } else {
+              errorMsg = `No matching handle to reduce near '${a}'`;
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+              break;
+            }
+          } else {
+            errorMsg = `Operator precedence error between '${a}' and '${b}'`;
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+            break;
+          }
+        }
+
+        const tree = stack.find(s => s.sym === 'E')?.node || { label: 'E', children: [] };
+        return {
+          grammar: OP_GRAMMAR,
+          ff,
+          opPrec: { symbols: OP_PREC_SYMBOLS, table: OP_PREC_TABLE, exprText: expr.map(e => e.lexeme).join(' ') },
+          steps,
+          tree,
+          accepted,
+          errorMsg,
+          modeLabel: 'Rightmost Derivation (Reverse) • Operator Precedence (SR)'
+        };
+      }
+
+      // =========================================================================
+      // Bottom-Up: LR(0), SLR(1), CLR(1), LALR(1)
+      // =========================================================================
+      function buildLR0Automaton(grammar, ff) {
+        function itemKey(item) {
+          return `${item.prod}:${item.dot}`;
+        }
+
+        function closure(items) {
+          const map = new Map();
+          const queue = [];
+          for (const it of items) {
+            const k = itemKey(it);
+            if (!map.has(k)) { map.set(k, it); queue.push(it); }
+          }
+          while (queue.length > 0) {
+            const it = queue.shift();
+            const prod = grammar.productions[it.prod];
+            const sym = prod.rhs[it.dot];
+            if (sym && ff.ntSet.has(sym)) {
+              grammar.productions.forEach((p, idx) => {
+                if (p.lhs === sym) {
+                  const nextIt = { prod: idx, dot: 0 };
+                  const k = itemKey(nextIt);
+                  if (!map.has(k)) { map.set(k, nextIt); queue.push(nextIt); }
+                }
+              });
+            }
+          }
+          return Array.from(map.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot));
+        }
+
+        function stateKey(items) {
+          return items.map(itemKey).join('|');
+        }
+
+        const startState = closure([{ prod: 0, dot: 0 }]);
+        const states = [startState];
+        const stateMap = new Map([[stateKey(startState), 0]]);
+        const transitions = []; // { from, sym, to }
+        const gotoMap = []; // stateIdx -> { sym: nextIdx }
+
+        for (let i = 0; i < states.length; i++) {
+          const items = states[i];
+          gotoMap[i] = {};
+          const bySym = new Map();
+          for (const it of items) {
+            const sym = grammar.productions[it.prod].rhs[it.dot];
+            if (sym) {
+              if (!bySym.has(sym)) bySym.set(sym, []);
+              bySym.get(sym).push({ prod: it.prod, dot: it.dot + 1 });
+            }
+          }
+          for (const [sym, moved] of bySym.entries()) {
+            const nextItems = closure(moved);
+            const k = stateKey(nextItems);
+            let targetIdx = stateMap.get(k);
+            if (targetIdx === undefined) {
+              targetIdx = states.length;
+              states.push(nextItems);
+              stateMap.set(k, targetIdx);
+            }
+            gotoMap[i][sym] = targetIdx;
+            transitions.push({ from: i, sym, to: targetIdx });
+          }
+        }
+
+        return { states, transitions, gotoMap };
+      }
+
+      function buildLR1Automaton(grammar, ff, mergeLALR) {
+        function itemKey(it) {
+          return `${it.prod}:${it.dot}:${it.la}`;
+        }
+
+        function closure(items) {
+          const map = new Map();
+          const queue = [];
+          for (const it of items) {
+            const k = itemKey(it);
+            if (!map.has(k)) { map.set(k, it); queue.push(it); }
+          }
+          while (queue.length > 0) {
+            const it = queue.shift();
+            const prod = grammar.productions[it.prod];
+            const B = prod.rhs[it.dot];
+            if (B && ff.ntSet.has(B)) {
+              const betaA = prod.rhs.slice(it.dot + 1).concat(it.la);
+              const laSet = ff.firstOfSeq(betaA);
+              grammar.productions.forEach((p, idx) => {
+                if (p.lhs === B) {
+                  for (const b of laSet) {
+                    if (b === EPS) continue;
+                    const nextIt = { prod: idx, dot: 0, la: b };
+                    const k = itemKey(nextIt);
+                    if (!map.has(k)) { map.set(k, nextIt); queue.push(nextIt); }
+                  }
+                }
+              });
+            }
+          }
+          return Array.from(map.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot) || a.la.localeCompare(b.la));
+        }
+
+        function stateKey(items) {
+          return items.map(itemKey).join('|');
+        }
+
+        const startState = closure([{ prod: 0, dot: 0, la: EOF }]);
+        let states = [startState];
+        const stateMap = new Map([[stateKey(startState), 0]]);
+        let transitions = [];
+        let gotoMap = [];
+
+        for (let i = 0; i < states.length; i++) {
+          const items = states[i];
+          gotoMap[i] = {};
+          const bySym = new Map();
+          for (const it of items) {
+            const sym = grammar.productions[it.prod].rhs[it.dot];
+            if (sym) {
+              if (!bySym.has(sym)) bySym.set(sym, []);
+              bySym.get(sym).push({ prod: it.prod, dot: it.dot + 1, la: it.la });
+            }
+          }
+          for (const [sym, moved] of bySym.entries()) {
+            const nextItems = closure(moved);
+            const k = stateKey(nextItems);
+            let targetIdx = stateMap.get(k);
+            if (targetIdx === undefined) {
+              targetIdx = states.length;
+              states.push(nextItems);
+              stateMap.set(k, targetIdx);
+            }
+            gotoMap[i][sym] = targetIdx;
+            transitions.push({ from: i, sym, to: targetIdx });
+          }
+        }
+
+        if (mergeLALR) {
+          const coreGroups = new Map();
+          const stateToMerged = new Array(states.length);
+          const mergedStates = [];
+
+          states.forEach((items, sIdx) => {
+            const coreSet = Array.from(new Set(items.map(it => `${it.prod}:${it.dot}`))).sort();
+            const coreKey = coreSet.join('|');
+            let mIdx = coreGroups.get(coreKey);
+            if (mIdx === undefined) {
+              mIdx = mergedStates.length;
+              coreGroups.set(coreKey, mIdx);
+              mergedStates.push(new Map());
+            }
+            stateToMerged[sIdx] = mIdx;
+            for (const it of items) {
+              mergedStates[mIdx].set(itemKey(it), it);
+            }
+          });
+
+          const newStates = mergedStates.map(m => Array.from(m.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot) || a.la.localeCompare(b.la)));
+          const newGoto = Array.from({ length: newStates.length }, () => ({}));
+          const transSet = new Set();
+          const newTransitions = [];
+
+          for (const tr of transitions) {
+            const f = stateToMerged[tr.from];
+            const t = stateToMerged[tr.to];
+            newGoto[f][tr.sym] = t;
+            const tk = `${f}:${tr.sym}:${t}`;
+            if (!transSet.has(tk)) {
+              transSet.add(tk);
+              newTransitions.push({ from: f, sym: tr.sym, to: t });
+            }
+          }
+
+          states = newStates;
+          gotoMap = newGoto;
+          transitions = newTransitions;
+        }
+
+        return { states, transitions, gotoMap };
+      }
+
+      function buildLRTable(method, grammar, ff) {
+        const isLR1 = method === 'clr1' || method === 'lalr';
+        const automaton = isLR1
+          ? buildLR1Automaton(grammar, ff, method === 'lalr')
+          : buildLR0Automaton(grammar, ff);
+
+        const allTerminals = [...ff.terminals, EOF];
+        const action = Array.from({ length: automaton.states.length }, () => ({}));
+        const gotoTable = Array.from({ length: automaton.states.length }, () => ({}));
+        const conflicts = [];
+
+        function setAction(sIdx, term, val) {
+          const prev = action[sIdx][term];
+          if (!prev) {
+            action[sIdx][term] = val;
+          } else if (prev !== val && !prev.split('/').includes(val)) {
+            action[sIdx][term] = `${prev}/${val}`;
+            conflicts.push(`State I${sIdx}, '${term}': ${action[sIdx][term]}`);
+          }
+        }
+
+        automaton.states.forEach((items, sIdx) => {
+          // Shifts and GOTOs
+          for (const [sym, target] of Object.entries(automaton.gotoMap[sIdx])) {
+            if (ff.ntSet.has(sym)) {
+              gotoTable[sIdx][sym] = target;
+            } else {
+              setAction(sIdx, sym, `s${target}`);
+            }
+          }
+
+          // Reductions and Accept
+          for (const it of items) {
+            const prod = grammar.productions[it.prod];
+            if (it.dot === prod.rhs.length) {
+              if (it.prod === 0) {
+                setAction(sIdx, EOF, 'acc');
+              } else if (method === 'lr0') {
+                for (const t of allTerminals) setAction(sIdx, t, `r${it.prod}`);
+              } else if (method === 'slr1') {
+                for (const t of ff.follow[prod.lhs]) setAction(sIdx, t, `r${it.prod}`);
+              } else {
+                // CLR(1) or LALR(1)
+                setAction(sIdx, it.la, `r${it.prod}`);
+              }
+            }
+          }
+        });
+
+        return { automaton, action, gotoTable, allTerminals, conflicts };
+      }
+
+      function runLRParser(method, mappedTokens) {
+        const grammar = LR_GRAMMAR;
+        const ff = computeFirstAndFollow(grammar);
+        const lrData = buildLRTable(method, grammar, ff);
+
+        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
+        const stateStack = [0];
+        const nodeStack = [];
+        const steps = [];
+        let ip = 0;
+        let accepted = false;
+        let errorMsg = null;
+        let guard = 0;
+
+        while (guard++ < 600) {
+          const curState = stateStack[stateStack.length - 1];
+          const cur = input[ip];
+          const cell = lrData.action[curState][cur.terminal];
+          const stackStr = stateStack.map((s, idx) => idx === 0 ? `${s}` : `${nodeStack[idx - 1].sym} ${s}`).join(' ');
+          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
+
+          if (!cell) {
+            errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at state I${curState}`;
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+            break;
+          }
+
+          // Resolve conflict for execution if LR(0) has s/r by preferring shift so trace continues, while still showing conflict in table
+          const chosen = cell.includes('/') ? cell.split('/')[0] : cell;
+
+          if (chosen === 'acc') {
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Rightmost Derivation in reverse)' });
+            accepted = true;
+            break;
+          } else if (chosen.startsWith('s')) {
+            const nextState = parseInt(chosen.slice(1), 10);
+            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Shift '${cur.lexeme}' -> I${nextState}` });
+            nodeStack.push({
+              sym: cur.terminal,
+              node: { label: cur.lexeme === cur.terminal ? cur.terminal : `${cur.terminal} (${cur.lexeme})`, children: [] }
+            });
+            stateStack.push(nextState);
+            ip++;
+          } else if (chosen.startsWith('r')) {
+            const pIdx = parseInt(chosen.slice(1), 10);
+            const prod = grammar.productions[pIdx];
+            const poppedNodes = [];
+            for (let k = 0; k < prod.rhs.length; k++) {
+              stateStack.pop();
+              poppedNodes.unshift(nodeStack.pop().node);
+            }
+            const topState = stateStack[stateStack.length - 1];
+            const nextState = lrData.gotoTable[topState][prod.lhs];
+            if (nextState === undefined) {
+              errorMsg = `Missing GOTO[${topState}, ${prod.lhs}]`;
+              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
+              break;
+            }
+            steps.push({
+              step: steps.length + 1,
+              stack: stackStr,
+              input: inputStr,
+              action: `Reduce (${pIdx}) ${prod.lhs} -> ${prod.rhs.join(' ')}`
+            });
+            nodeStack.push({ sym: prod.lhs, node: { label: prod.lhs, children: poppedNodes } });
+            stateStack.push(nextState);
+          }
+        }
+
+        const tree = nodeStack[0]?.node || { label: 'P', children: [] };
+        const names = { lr0: 'LR(0)', slr1: 'SLR(1)', clr1: 'CLR(1)', lalr: 'LALR(1)' };
+        return {
+          grammar,
+          ff,
+          lrData,
+          steps,
+          tree,
+          accepted,
+          errorMsg,
+          modeLabel: `Rightmost Derivation (Reverse) • ${names[method]} Parser`
+        };
+      }
+
+      // =========================================================================
+      // SVG Renderers (Linewise DFA, LR DFA, Call Graph, Parse Tree)
+      // =========================================================================
+      function renderLinewiseDFA(lineText, lineTokens) {
+        if (!lineText.trim()) {
+          return `<div class="empty-state"><div class="empty-state-tag">Blank</div><div class="empty-state-text">Selected line is empty.</div></div>`;
+        }
+
+        // Build clean state chain for the tokens on this line
+        const boxW = 148, gap = 46, startX = 24, y = 78;
+        const totalW = Math.max(600, startX + (lineTokens.length + 1) * (boxW + gap));
+        let svg = `<svg width="${totalW}" height="210" viewBox="0 0 ${totalW} 210" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">`;
+        svg += `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#111111"/></marker></defs>`;
+        svg += `<text x="24" y="26" font-size="12" font-weight="600" fill="#111111">Source Line: ${escapeHtml(lineText.trim())}</text>`;
+
+        // Start state q0
+        svg += `<circle cx="${startX + 26}" cy="${y + 24}" r="22" fill="#FFFFFF" stroke="#111111" stroke-width="2"/>`;
+        svg += `<text x="${startX + 26}" y="${y + 28}" text-anchor="middle" font-size="12" font-weight="600" fill="#111111">q0</text>`;
+
+        let curX = startX + 48;
+        lineTokens.forEach((tok, idx) => {
+          const nextX = curX + gap;
+          svg += `<line x1="${curX}" y1="${y + 24}" x2="${nextX}" y2="${y + 24}" stroke="#111111" stroke-width="1.5" marker-end="url(#arr)"/>`;
+          svg += `<text x="${curX + gap / 2}" y="${y + 14}" text-anchor="middle" font-size="10" fill="#555555">${escapeHtml(tok.lexeme.slice(0, 10))}</text>`;
+
+          // Accepting state box
+          svg += `<rect x="${nextX}" y="${y}" width="${boxW}" height="48" rx="4" fill="#F6F6F6" stroke="#111111" stroke-width="1.5"/>`;
+          svg += `<rect x="${nextX + 3}" y="${y + 3}" width="${boxW - 6}" height="42" rx="3" fill="none" stroke="#111111" stroke-width="1"/>`;
+          svg += `<text x="${nextX + boxW / 2}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">q${idx + 1} (${tok.type})</text>`;
+          svg += `<text x="${nextX + boxW / 2}" y="${y + 36}" text-anchor="middle" font-size="11" fill="#444444">${escapeHtml(tok.lexeme.slice(0, 18))}</text>`;
+
+          curX = nextX + boxW;
+        });
+
+        svg += `</svg>`;
+        return svg;
+      }
+
+      function renderLRDFASvg(grammar, lrData) {
+        const { states, transitions } = lrData.automaton;
+        const cols = 4;
+        const cardW = 240, cardH = 112, gapX = 36, gapY = 36;
+        const rows = Math.ceil(states.length / cols);
+        const totalW = cols * (cardW + gapX) + 40;
+        const totalH = rows * (cardH + gapY) + 40;
+
+        function pos(idx) {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          return { x: 20 + c * (cardW + gapX), y: 20 + r * (cardH + gapY) };
+        }
+
+        let svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">`;
+        svg += `<defs><marker id="lr-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#666666"/></marker></defs>`;
+
+        // Draw transitions first
+        transitions.forEach((tr) => {
+          const p1 = pos(tr.from);
+          const p2 = pos(tr.to);
+          const x1 = p1.x + cardW / 2, y1 = p1.y + cardH / 2;
+          const x2 = p2.x + cardW / 2, y2 = p2.y + cardH / 2;
+          if (tr.from === tr.to) return;
+          svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#CCCCCC" stroke-width="1.2" marker-end="url(#lr-arr)"/>`;
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          svg += `<rect x="${mx - 14}" y="${my - 8}" width="28" height="15" rx="2" fill="#FFFFFF" stroke="#DCDCDC"/>`;
+          svg += `<text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="9.5" fill="#111111">${escapeHtml(tr.sym)}</text>`;
+        });
+
+        // Draw state boxes
+        states.forEach((items, idx) => {
+          const p = pos(idx);
+          svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="${cardH}" rx="4" fill="#FFFFFF" stroke="#111111" stroke-width="1.4"/>`;
+          svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="22" rx="4" fill="#111111"/>`;
+          svg += `<text x="${p.x + 8}" y="${p.y + 15}" font-size="11" font-weight="700" fill="#FFFFFF">State I${idx}</text>`;
+          svg += `<text x="${p.x + cardW - 8}" y="${p.y + 15}" text-anchor="end" font-size="10" fill="#CCCCCC">${items.length} items</text>`;
+
+          const preview = items.slice(0, 4);
+          preview.forEach((it, lineI) => {
+            const prod = grammar.productions[it.prod];
+            const rhsWithDot = [...prod.rhs.slice(0, it.dot), '•', ...prod.rhs.slice(it.dot)].join(' ');
+            const laPart = it.la ? `, ${it.la}` : '';
+            const text = `${prod.lhs} -> ${rhsWithDot}${laPart}`;
+            svg += `<text x="${p.x + 8}" y="${p.y + 39 + lineI * 16}" font-size="10" fill="#222222">${escapeHtml(text.slice(0, 32))}</text>`;
+          });
+          if (items.length > 4) {
+            svg += `<text x="${p.x + 8}" y="${p.y + 104}" font-size="9.5" fill="#666666">+ ${items.length - 4} more...</text>`;
+          }
+        });
+
+        svg += `</svg>`;
+        return svg;
+      }
+
+      function renderParseTreeSvg(root) {
+        // Compute subtree widths for clean layout
+        function measure(node) {
+          if (!node.children || node.children.length === 0) {
+            node._w = Math.max(70, node.label.length * 8 + 20);
+            return node._w;
+          }
+          let sum = 0;
+          node.children.forEach((c, idx) => {
+            sum += measure(c) + (idx > 0 ? 16 : 0);
+          });
+          node._w = Math.max(76, sum);
+          return node._w;
+        }
+
+        let maxY = 0;
+        function assign(node, xCenter, depth) {
+          node._x = xCenter;
+          node._y = 36 + depth * 72;
+          if (node._y > maxY) maxY = node._y;
+          if (!node.children || node.children.length === 0) return;
+          let curX = xCenter - node._w / 2;
+          node.children.forEach((c) => {
+            assign(c, curX + c._w / 2, depth + 1);
+            curX += c._w + 16;
+          });
+        }
+
+        const totalW = Math.max(520, measure(root) + 40);
+        assign(root, totalW / 2, 0);
+        const totalH = maxY + 60;
+
+        let edges = '';
+        let nodes = '';
+        function draw(node) {
+          const isLeaf = !node.children || node.children.length === 0;
+          const bw = Math.max(54, node.label.length * 7.5 + 18);
+          if (!isLeaf) {
+            node.children.forEach((c) => {
+              edges += `<line x1="${node._x}" y1="${node._y + 14}" x2="${c._x}" y2="${c._y - 14}" stroke="#888888" stroke-width="1.3"/>`;
+              draw(c);
+            });
+          }
+          nodes += `<rect x="${node._x - bw / 2}" y="${node._y - 14}" width="${bw}" height="28" rx="4" fill="${isLeaf ? '#111111' : '#FFFFFF'}" stroke="#111111" stroke-width="1.4"/>`;
+          nodes += `<text x="${node._x}" y="${node._y + 4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${isLeaf ? '#FFFFFF' : '#111111'}">${escapeHtml(node.label)}</text>`;
+        }
+        draw(root);
+
+        return `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">${edges}${nodes}</svg>`;
+      }
+
+      // =========================================================================
+      // DOM Elements & Navigation
+      // =========================================================================
+      const navLexical = document.getElementById('nav-lexical');
+      const navSyntax = document.getElementById('nav-syntax');
+      const headerBreadcrumb = document.getElementById('header-breadcrumb');
+      const headerPhaseBadge = document.getElementById('header-phase-badge');
+      const headerDesc = document.getElementById('header-desc');
+
+      const editorEl = document.getElementById('code-editor');
+      const lineNumbersEl = document.getElementById('line-numbers');
+      const sampleSelect = document.getElementById('sample-select');
+      const runLexerBtn = document.getElementById('run-lexer-btn');
+      const runParserBtn = document.getElementById('run-parser-btn');
+      const resetBtn = document.getElementById('reset-btn');
+
+      const syntaxControlsEl = document.getElementById('syntax-controls');
+      const parserCategoryEl = document.getElementById('parser-category');
+      const parserMethodEl = document.getElementById('parser-method');
+      const derivationIndicatorEl = document.getElementById('derivation-indicator');
+
+      const lexicalPanelEl = document.getElementById('lexical-tabs-panel');
+      const syntaxPanelEl = document.getElementById('syntax-tabs-panel');
+
+      // Lexical tab elements
+      const lexTabButtons = [
+        document.getElementById('tab-btn-tokenizer'),
+        document.getElementById('tab-btn-errors'),
+        document.getElementById('tab-btn-symbols'),
+        document.getElementById('tab-btn-dfa'),
+        document.getElementById('tab-btn-keywords')
+      ];
+      const lexTabPanes = [
+        document.getElementById('tab-pane-tokenizer'),
+        document.getElementById('tab-pane-errors'),
+        document.getElementById('tab-pane-symbols'),
+        document.getElementById('tab-pane-dfa'),
+        document.getElementById('tab-pane-keywords')
+      ];
+
+      // Syntax tab elements
+      const synTabButtons = [
+        document.getElementById('stab-btn-grammar'),
+        document.getElementById('stab-btn-dfa'),
+        document.getElementById('stab-btn-table'),
+        document.getElementById('stab-btn-stack'),
+        document.getElementById('stab-btn-tree')
+      ];
+      const synTabPanes = [
+        document.getElementById('stab-pane-grammar'),
+        document.getElementById('stab-pane-dfa'),
+        document.getElementById('stab-pane-table'),
+        document.getElementById('stab-pane-stack'),
+        document.getElementById('stab-pane-tree')
+      ];
+
+      const tokenizerContentEl = document.getElementById('tokenizer-content');
+      const tokenizerSummaryEl = document.getElementById('tokenizer-summary');
+      const errorsContentEl = document.getElementById('errors-content');
+      const symbolsContentEl = document.getElementById('symbols-content');
+      const dfaLineSelectEl = document.getElementById('dfa-line-select');
+      const lexDfaContentEl = document.getElementById('lex-dfa-content');
+      const keywordsContentEl = document.getElementById('keywords-content');
+
+      const countTokensEl = document.getElementById('count-tokens');
+      const countErrorsEl = document.getElementById('count-errors');
+      const countSymbolsEl = document.getElementById('count-symbols');
+      const countStepsEl = document.getElementById('count-steps');
+
+      const syntaxGrammarEl = document.getElementById('syntax-grammar-content');
+      const syntaxDfaEl = document.getElementById('syntax-dfa-content');
+      const syntaxTableEl = document.getElementById('syntax-table-content');
+      const syntaxStackBannerEl = document.getElementById('syntax-stack-banner');
+      const syntaxStackEl = document.getElementById('syntax-stack-content');
+      const syntaxTreeEl = document.getElementById('syntax-tree-content');
+
+      let lastLexResult = null;
+
+      // =========================================================================
+      // Phase Switching
+      // =========================================================================
+      function switchPhase(phase) {
+        const isSyntax = phase === 'syntax';
+        navLexical.classList.toggle('active', !isSyntax);
+        navSyntax.classList.toggle('active', isSyntax);
+
+        lexicalPanelEl.classList.toggle('visible', !isSyntax);
+        syntaxPanelEl.classList.toggle('visible', isSyntax);
+        syntaxControlsEl.classList.toggle('visible', isSyntax);
+
+        runLexerBtn.style.display = isSyntax ? 'none' : 'inline-flex';
+        runParserBtn.style.display = isSyntax ? 'inline-flex' : 'none';
+
+        if (isSyntax) {
+          headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Syntax Analyzer';
+          headerPhaseBadge.textContent = 'Phase 2 of 6';
+          headerDesc.textContent = 'Builds Grammar, FIRST/FOLLOW, DFA, Parsing Table, Stack Trace & Parse Tree.';
+        } else {
+          headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Lexical Analyzer';
+          headerPhaseBadge.textContent = 'Phase 1 of 6';
+          headerDesc.textContent = 'Tokenizes PunjabiLang source code into classified tokens for parser consumption.';
+        }
+      }
+
+      navLexical.addEventListener('click', () => switchPhase('lexical'));
+      navSyntax.addEventListener('click', () => switchPhase('syntax'));
+
+      // Parser Category -> Parser Method Options
+      function updateParserOptions() {
+        const cat = parserCategoryEl.value;
+        if (cat === 'top_down') {
+          parserMethodEl.innerHTML = `
+            <option value="recursive">Recursive Descent</option>
+            <option value="ll1">Non-Recursive LL(1)</option>`;
+          derivationIndicatorEl.textContent = 'Leftmost Derivation • Top-Down';
+        } else {
+          parserMethodEl.innerHTML = `
+            <option value="op_prec">Operator Precedence (SR Parser)</option>
+            <option value="lr0">LR(0) Parser</option>
+            <option value="slr1">SLR(1) Parser</option>
+            <option value="clr1">CLR(1) Parser</option>
+            <option value="lalr">LALR(1) Parser</option>`;
+          derivationIndicatorEl.textContent = 'Rightmost Derivation (Reverse) • Bottom-Up';
+        }
+      }
+      parserCategoryEl.addEventListener('change', updateParserOptions);
+
+      // =========================================================================
+      // Editor Helpers
+      // =========================================================================
+      function updateLineNumbers() {
+        const lineCount = editorEl.value.split(/\r?\n/).length;
+        const fragment = document.createDocumentFragment();
+        for (let i = 1; i <= lineCount; i++) {
+          const div = document.createElement('div');
+          div.textContent = i;
+          fragment.appendChild(div);
+        }
+        lineNumbersEl.innerHTML = '';
+        lineNumbersEl.appendChild(fragment);
+      }
+
+      editorEl.addEventListener('input', updateLineNumbers);
+      editorEl.addEventListener('scroll', () => { lineNumbersEl.scrollTop = editorEl.scrollTop; });
+      editorEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = editorEl.selectionStart, end = editorEl.selectionEnd;
+          editorEl.value = editorEl.value.substring(0, start) + '    ' + editorEl.value.substring(end);
+          editorEl.selectionStart = editorEl.selectionEnd = start + 4;
+          updateLineNumbers();
+        }
+      });
+
+      sampleSelect.addEventListener('change', () => {
+        editorEl.value = SAMPLES[sampleSelect.value] || SAMPLES.basic;
+        updateLineNumbers();
+      });
+
+      // =========================================================================
+      // Tab Wire-up
+      // =========================================================================
+      function bindTabGroup(buttons, panes) {
+        function activate(index) {
+          buttons.forEach((btn, i) => {
+            const sel = i === index;
+            btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+            panes[i].classList.toggle('active', sel);
+          });
+        }
+        buttons.forEach((btn, idx) => {
+          btn.addEventListener('click', () => activate(idx));
+          btn.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') { e.preventDefault(); const n = (idx + 1) % buttons.length; activate(n); buttons[n].focus(); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); const p = (idx - 1 + buttons.length) % buttons.length; activate(p); buttons[p].focus(); }
+          });
+        });
+        return activate;
+      }
+
+      const activateLexTab = bindTabGroup(lexTabButtons, lexTabPanes);
+      const activateSynTab = bindTabGroup(synTabButtons, synTabPanes);
+
+      synTabButtons[4].addEventListener('click', () => {
+        requestAnimationFrame(() => {
+          syntaxTreeEl.scrollLeft = Math.max(0, (syntaxTreeEl.scrollWidth - syntaxTreeEl.clientWidth) / 2);
+        });
+      });
+
+      // =========================================================================
+      // Phase 1 Rendering
+      // =========================================================================
+      function renderTokenizer(tokens, errorCount) {
+        if (tokens.length === 0) {
+          tokenizerContentEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Empty</div><div class="empty-state-text">No tokens found in editor.</div></div>`;
+          tokenizerSummaryEl.style.display = 'none';
+          return;
+        }
+        let kw = 0, id = 0;
+        const rows = tokens.map((tok, idx) => {
+          if (tok.type === 'KEYWORD') kw++;
+          if (tok.type === 'IDENTIFIER') id++;
+          return `<tr><td class="muted-cell">${idx + 1}</td><td class="mono-cell">${escapeHtml(tok.lexeme)}</td><td><span class="badge badge-${tok.type}">${tok.type}</span></td><td class="muted-cell">${tok.line}</td><td class="muted-cell">${tok.column}</td></tr>`;
+        }).join('');
+
+        tokenizerContentEl.innerHTML = `<table class="data-table"><thead><tr><th>#</th><th>Lexeme</th><th>Token Type</th><th>Line</th><th>Column</th></tr></thead><tbody>${rows}</tbody></table>`;
+        tokenizerSummaryEl.style.display = 'flex';
+        tokenizerSummaryEl.innerHTML = `<span>Total Tokens: <strong>${tokens.length}</strong></span><span class="summary-sep">|</span><span>Keywords: <strong>${kw}</strong></span><span class="summary-sep">|</span><span>Identifiers: <strong>${id}</strong></span><span class="summary-sep">|</span><span>Errors: <strong>${errorCount}</strong></span>`;
+      }
+
+      function renderErrors(errors) {
+        if (errors.length === 0) {
+          errorsContentEl.innerHTML = `<div class="success-state" role="status"><span class="severity-tag">OK</span><span>No lexical errors found. Code is clean.</span></div>`;
+          return;
+        }
+        errorsContentEl.innerHTML = errors.map((err) => `
+          <article class="error-card ${err.severity === 'warning' ? 'warning-card' : ''}">
+            <div class="error-card-top">
+              <div class="error-msg-group"><span class="severity-tag">${err.severity === 'warning' ? 'WARN' : 'ERR'}</span><span>${escapeHtml(err.message)}</span></div>
+              <div class="error-chips"><span class="loc-chip">Line ${err.line}</span><span class="loc-chip">Col ${err.column}</span></div>
+            </div>
+            <div class="error-fix"><strong>Suggested Fix:</strong> ${escapeHtml(err.fix)}</div>
+          </article>`).join('');
+      }
+
+      function renderSymbolTable(symbolTable) {
+        if (symbolTable.length === 0) {
+          symbolsContentEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Empty</div><div class="empty-state-text">No symbol declarations found.</div></div>`;
+          return;
+        }
+        const rows = symbolTable.map((s) => `<tr><td class="mono-cell">${escapeHtml(s.name)}</td><td class="mono-cell">${escapeHtml(s.type)}</td><td><span class="badge badge-scope-${s.scope}">${s.scope}</span></td><td class="muted-cell">${s.lineDeclared}</td><td class="mono-cell">${escapeHtml(s.value)}</td></tr>`).join('');
+        symbolsContentEl.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Type</th><th>Scope</th><th>Line Declared</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      function populateLinewiseDFA(res) {
+        const nonEmptyLines = [];
+        res.lines.forEach((txt, idx) => {
+          if (txt.trim()) nonEmptyLines.push({ lineNum: idx + 1, text: txt });
+        });
+        dfaLineSelectEl.innerHTML = nonEmptyLines.map(l => `<option value="${l.lineNum}">Line ${l.lineNum}: ${escapeHtml(l.text.trim().slice(0, 42))}</option>`).join('');
+        if (nonEmptyLines.length > 0) {
+          const first = nonEmptyLines[0];
+          lexDfaContentEl.innerHTML = renderLinewiseDFA(first.text, res.tokensByLine.get(first.lineNum) || []);
+        }
+      }
+
+      dfaLineSelectEl.addEventListener('change', () => {
+        if (!lastLexResult) return;
+        const ln = parseInt(dfaLineSelectEl.value, 10);
+        const text = lastLexResult.lines[ln - 1] || '';
+        lexDfaContentEl.innerHTML = renderLinewiseDFA(text, lastLexResult.tokensByLine.get(ln) || []);
+      });
+
+      function renderKeywordsReference() {
+        const rows = KEYWORD_DOCS.map((item) => `<tr><td class="mono-cell"><strong>${escapeHtml(item.kw)}</strong></td><td><span class="badge badge-${item.kw === 'mukya' ? 'TERMINATOR' : 'KEYWORD'}">${escapeHtml(item.cat)}</span></td><td>${escapeHtml(item.meaning)}</td><td class="muted-cell">${escapeHtml(item.example)}</td></tr>`).join('');
+        keywordsContentEl.innerHTML = `<table class="data-table"><thead><tr><th>Keyword</th><th>Category</th><th>Meaning</th><th>Where Used (Example)</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      // =========================================================================
+      // Phase 2 Rendering
+      // =========================================================================
+      function renderSyntaxResults(method, res) {
+        // 1. Grammar & FIRST/FOLLOW
+        const prodRows = res.grammar.productions.map((p, idx) => `
+          <tr>
+            <td class="muted-cell">${idx}</td>
+            <td class="mono-cell"><strong>${escapeHtml(p.lhs)}</strong> &rarr; ${escapeHtml(p.rhs.join(' '))}</td>
+          </tr>`).join('');
+
+        const ffRows = res.grammar.nonTerminals.map((nt) => `
+          <tr>
+            <td class="mono-cell"><strong>${escapeHtml(nt)}</strong></td>
+            <td class="mono-cell">{ ${escapeHtml(Array.from(res.ff.first[nt]).join(', '))} }</td>
+            <td class="mono-cell">{ ${escapeHtml(Array.from(res.ff.follow[nt]).join(', '))} }</td>
+          </tr>`).join('');
+
+        syntaxGrammarEl.innerHTML = `
+          <div class="sub-card">
+            <div class="sub-card-header">Context-Free Grammar (${res.grammar.productions.length} Productions)</div>
+            <div class="table-scroll">
+              <table class="data-table"><thead><tr><th>#</th><th>Production</th></tr></thead><tbody>${prodRows}</tbody></table>
+            </div>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-header">FIRST &amp; FOLLOW Sets</div>
+            <div class="table-scroll">
+              <table class="data-table"><thead><tr><th>Non-Terminal</th><th>FIRST</th><th>FOLLOW</th></tr></thead><tbody>${ffRows}</tbody></table>
+            </div>
+          </div>`;
+
+        // 2. DFA / Automaton
+        if (res.lrData) {
+          syntaxDfaEl.innerHTML = renderLRDFASvg(res.grammar, res.lrData);
+        } else if (method === 'op_prec') {
+          syntaxDfaEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Operator Precedence</div><div class="empty-state-text">Operator Precedence uses a precedence relation matrix instead of an LR DFA. Check the <strong>Parsing Table</strong> tab.</div></div>`;
+        } else {
+          // Top-down call / derivation graph summary
+          const edges = res.callEdges || Object.keys(res.ll1Table).map(nt => `${nt} -> ...`);
+          syntaxDfaEl.innerHTML = `
+            <div class="status-banner"><span class="severity-tag">TOP-DOWN</span><span>Top-Down parsers use FIRST/FOLLOW predictive lookahead rather than an LR state DFA.</span></div>
+            <div style="padding: 14px;" class="mono-cell">${edges.map(e => `<div style="padding: 4px 0; border-bottom: 1px solid #EBEBEB;">${escapeHtml(e)}</div>`).join('')}</div>`;
+        }
+
+        // 3. Parsing Table
+        if (res.ll1Table) {
+          const terms = [...res.ff.terminals, EOF];
+          const head = terms.map(t => `<th>${escapeHtml(t)}</th>`).join('');
+          const body = res.grammar.nonTerminals.map((nt) => {
+            const cells = terms.map((t) => {
+              const pIdx = res.ll1Table[nt][t];
+              if (pIdx === undefined) return `<td class="muted-cell">—</td>`;
+              const p = res.grammar.productions[pIdx];
+              return `<td class="mono-cell">${escapeHtml(p.lhs)}&rarr;${escapeHtml(p.rhs.join(' '))}</td>`;
+            }).join('');
+            return `<tr><td class="mono-cell"><strong>${escapeHtml(nt)}</strong></td>${cells}</tr>`;
+          }).join('');
+          syntaxTableEl.innerHTML = `<table class="data-table"><thead><tr><th>NT \\ Term</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        } else if (res.opPrec) {
+          const syms = res.opPrec.symbols;
+          const head = syms.map(s => `<th>${escapeHtml(s)}</th>`).join('');
+          const body = syms.map((r) => {
+            const cells = syms.map((c) => `<td class="mono-cell">${escapeHtml(res.opPrec.table[r][c])}</td>`).join('');
+            return `<tr><td class="mono-cell"><strong>${escapeHtml(r)}</strong></td>${cells}</tr>`;
+          }).join('');
+          syntaxTableEl.innerHTML = `<div class="status-banner"><span class="severity-tag">EXPR</span><span>Parsed Expression: <code>${escapeHtml(res.opPrec.exprText)}</code></span></div><table class="data-table"><thead><tr><th>Stack \\ Input</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        } else if (res.lrData) {
+          const { action, gotoTable, allTerminals, conflicts } = res.lrData;
+          const nts = res.grammar.nonTerminals.filter(n => n !== res.grammar.start);
+          const tHead = allTerminals.map(t => `<th>${escapeHtml(t)}</th>`).join('');
+          const gHead = nts.map(n => `<th>${escapeHtml(n)}</th>`).join('');
+          const body = action.map((row, sIdx) => {
+            const aCells = allTerminals.map((t) => {
+              const v = row[t];
+              const isConf = v && v.includes('/');
+              return `<td class="mono-cell ${isConf ? 'conflict-cell' : ''}">${v ? escapeHtml(v) : '—'}</td>`;
+            }).join('');
+            const gCells = nts.map((n) => `<td class="mono-cell">${gotoTable[sIdx][n] !== undefined ? gotoTable[sIdx][n] : '—'}</td>`).join('');
+            return `<tr><td class="mono-cell"><strong>I${sIdx}</strong></td>${aCells}${gCells}</tr>`;
+          }).join('');
+
+          const confBanner = conflicts.length > 0
+            ? `<div class="status-banner"><span class="severity-tag">CONFLICTS (${conflicts.length})</span><span>${escapeHtml(conflicts.slice(0, 3).join(' | '))}</span></div>`
+            : `<div class="status-banner"><span class="severity-tag">CONFLICT-FREE</span><span>0 Shift/Reduce or Reduce/Reduce conflicts in this table.</span></div>`;
+          syntaxTableEl.innerHTML = `${confBanner}<table class="data-table"><thead><tr><th>State</th>${tHead}${gHead}</tr></thead><tbody>${body}</tbody></table>`;
+        }
+
+        // 4. Stack & Derivation
+        countStepsEl.textContent = String(res.steps.length);
+        syntaxStackBannerEl.innerHTML = res.accepted
+          ? `<div class="status-banner"><span class="severity-tag">ACCEPTED</span><span>${escapeHtml(res.modeLabel)}</span></div>`
+          : `<div class="status-banner"><span class="severity-tag">SYNTAX ERROR</span><span>${escapeHtml(res.errorMsg || 'Parse failed')}</span></div>`;
+
+        const stepRows = res.steps.map((st) => `
+          <tr>
+            <td class="muted-cell">${st.step}</td>
+            <td class="mono-cell">${escapeHtml(st.stack)}</td>
+            <td class="mono-cell">${escapeHtml(st.input)}</td>
+            <td class="mono-cell">${escapeHtml(st.action)}</td>
+          </tr>`).join('');
+        syntaxStackEl.innerHTML = `<table class="data-table"><thead><tr><th>Step</th><th>Stack</th><th>Input Buffer</th><th>Action / Derivation</th></tr></thead><tbody>${stepRows}</tbody></table>`;
+
+        // 5. Parse Tree
+        syntaxTreeEl.innerHTML = renderParseTreeSvg(res.tree);
+        requestAnimationFrame(() => {
+          syntaxTreeEl.scrollLeft = Math.max(0, (syntaxTreeEl.scrollWidth - syntaxTreeEl.clientWidth) / 2);
+        });
+      }
+
+      // =========================================================================
+      // Actions
+      // =========================================================================
+      runLexerBtn.addEventListener('click', () => {
+        const res = runPunjabiLexer(editorEl.value);
+        lastLexResult = res;
+        countTokensEl.textContent = String(res.tokens.length);
+        countErrorsEl.textContent = String(res.errors.length);
+        countErrorsEl.classList.toggle('has-errors', res.errors.length > 0);
+        countSymbolsEl.textContent = String(res.symbolTable.length);
+
+        renderTokenizer(res.tokens, res.errors.length);
+        renderErrors(res.errors);
+        renderSymbolTable(res.symbolTable);
+        populateLinewiseDFA(res);
+        activateLexTab(0);
+      });
+
+      runParserBtn.addEventListener('click', () => {
+        const lexRes = runPunjabiLexer(editorEl.value);
+        lastLexResult = lexRes;
+        const mapped = mapTokensForParser(lexRes.tokens);
+        const method = parserMethodEl.value;
+
+        let synRes;
+        if (method === 'recursive') synRes = runRecursiveDescent(mapped);
+        else if (method === 'll1') synRes = runLL1Parser(mapped);
+        else if (method === 'op_prec') synRes = runOperatorPrecedence(mapped);
+        else synRes = runLRParser(method, mapped);
+
+        renderSyntaxResults(method, synRes);
+        activateSynTab(3); // Show Stack & Derivation or let user switch tabs
+      });
+
+      resetBtn.addEventListener('click', () => {
+        sampleSelect.value = 'basic';
+        editorEl.value = SAMPLES.basic;
+        updateLineNumbers();
+      });
+
+      // Initialize
+      editorEl.value = SAMPLES.basic;
+      updateLineNumbers();
+      renderKeywordsReference();
+    })();
+  </script>
+</body>
+</html>
