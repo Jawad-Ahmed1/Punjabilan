@@ -98,6 +98,8 @@ def tokenize(source: str) -> Dict[str, object]:
             if ch in (" ", "\t"):
                 col += 1
                 continue
+            if ch == "#":
+                break
 
             start_col = col + 1
 
@@ -275,10 +277,13 @@ def tokenize(source: str) -> Dict[str, object]:
                     i += 1
             continue
 
-        if first_tok.lexeme == "chal":
+        if first_tok.lexeme == "chal" or (first_tok.type == "KEYWORD" and first_tok.lexeme in DATA_TYPES):
             var_type = "auto"
             name_idx = 1
-            if len(line_tokens) > 1 and line_tokens[1].type == "KEYWORD" and line_tokens[1].lexeme in DATA_TYPES:
+            if first_tok.lexeme in DATA_TYPES:
+                var_type = first_tok.lexeme
+                name_idx = 1
+            elif len(line_tokens) > 1 and line_tokens[1].type == "KEYWORD" and line_tokens[1].lexeme in DATA_TYPES:
                 var_type = line_tokens[1].lexeme
                 name_idx = 2
 

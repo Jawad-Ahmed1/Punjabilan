@@ -1228,41 +1228,41 @@
       // =========================================================================
       const SAMPLES = {
         basic: [
-          'shuru',
+          'shuru                                   # int main() {',
           '',
-          'chal ank x = 10 mukya',
-          'chal ank y = 20 mukya',
-          'chal dasham result = 0.0 mukya',
+          'ank x = 10 mukya                        #     int x = 10;',
+          'ank y = 20 mukya                        #     int y = 20;',
+          'dasham result = 0.0 mukya               #     float result = 0.0;',
           '',
-          'je (x > y):',
-          '    chhapo "x vadha hai" mukya',
-          'nahin_ta:',
-          '    chhapo "y vadha hai" mukya',
+          'je (x > y):                             #     if (x > y) {',
+          '    chhapo "x vadha hai" mukya          #         printf("x vadha hai\\n");',
+          'nahin_ta:                               #     } else {',
+          '    chhapo "y vadha hai" mukya          #         printf("y vadha hai\\n");',
           '',
-          'jadon_tak (x != 0):',
-          '    x = x - 1 mukya',
+          'jadon_tak (x != 0):                     #     while (x != 0) {',
+          '    x = x - 1 mukya                     #         x = x - 1;',
           '',
-          'kamm jodo(ank a, ank b):',
-          '    vapasi a + b mukya',
+          'kamm jodo(ank a, ank b):                # int jodo(int a, int b) {',
+          '    vapasi a + b mukya                  #     return a + b;',
           '',
-          'khatam'
+          'khatam                                  # }'
         ].join('\n'),
         arithmetic: [
-          'shuru',
-          'chal ank x = 10 + 20 * 2 mukya',
-          'chal dasham y = (x - 5) / 3 mukya',
-          'chhapo y mukya',
-          'khatam'
+          'shuru                                   # int main() {',
+          'ank x = 10 + 20 * 2 mukya               #     int x = 10 + 20 * 2;',
+          'dasham y = (x - 5) / 3 mukya            #     float y = (x - 5) / 3.0;',
+          'chhapo y mukya                          #     printf("%f\\n", y);',
+          'khatam                                  # }'
         ].join('\n'),
         multi: [
-          'shuru',
-          'chal ank a = 5 mukya',
-          'chal ank b = a + 3 * 4 mukya',
-          'b = b - 1 mukya',
-          'chhapo b mukya',
-          'khatam'
+          'shuru                                   # int main() {',
+          'ank a = 5 mukya                         #     int a = 5;',
+          'ank b = a + 3 * 4 mukya                 #     int b = a + 3 * 4;',
+          'b = b - 1 mukya                         #     b = b - 1;',
+          'chhapo b mukya                          #     printf("%d\\n", b);',
+          'khatam                                  # }'
         ].join('\n'),
-        simple_expr: 'chal ank result = (10 + 20) * 3 mukya'
+        simple_expr: 'ank result = (10 + 20) * 3 mukya       # int result = (10 + 20) * 3;'
       };
 
       const RESERVED_WORDS = new Set([
@@ -1286,12 +1286,12 @@
         { kw: 'shuru', cat: 'Program', meaning: 'Start of program', example: 'shuru' },
         { kw: 'khatam', cat: 'Program', meaning: 'End of program', example: 'khatam' },
         { kw: 'mukya', cat: 'Terminator', meaning: 'End of statement (semicolon)', example: 'chal ank x = 10 mukya' },
-        { kw: 'chal', cat: 'Declaration', meaning: 'Declare a variable', example: 'chal ank x = 10 mukya' },
-        { kw: 'ank', cat: 'Data Type', meaning: 'Integer number (int)', example: 'chal ank x = 10 mukya' },
-        { kw: 'dasham', cat: 'Data Type', meaning: 'Decimal / float number', example: 'chal dasham r = 0.0 mukya' },
-        { kw: 'likhat', cat: 'Data Type', meaning: 'Text / string', example: 'chal likhat s = "hi" mukya' },
-        { kw: 'akhar', cat: 'Data Type', meaning: 'Single character (char)', example: "chal akhar c = 'a' mukya" },
-        { kw: 'sach_jhooth', cat: 'Data Type', meaning: 'Boolean (true/false)', example: 'chal sach_jhooth ok = sach mukya' },
+        { kw: 'chal', cat: 'Modifier', meaning: 'Mutable variable (C: auto / non-const)', example: 'chal ank x = 10 mukya' },
+        { kw: 'ank', cat: 'Data Type', meaning: 'Integer number (C: int)', example: 'ank x = 10 mukya' },
+        { kw: 'dasham', cat: 'Data Type', meaning: 'Decimal / float number (C: float)', example: 'dasham r = 0.0 mukya' },
+        { kw: 'likhat', cat: 'Data Type', meaning: 'Text / string (C: char*)', example: 'likhat s = "hi" mukya' },
+        { kw: 'akhar', cat: 'Data Type', meaning: 'Single character (C: char)', example: "akhar c = 'a' mukya" },
+        { kw: 'sach_jhooth', cat: 'Data Type', meaning: 'Boolean (C: bool)', example: 'sach_jhooth ok = sach mukya' },
         { kw: 'sach', cat: 'Literal', meaning: 'Boolean true', example: 'ok = sach mukya' },
         { kw: 'jhooth', cat: 'Literal', meaning: 'Boolean false', example: 'ok = jhooth mukya' },
         { kw: 'je', cat: 'Control Flow', meaning: 'if condition', example: 'je (x > y):' },
@@ -1369,6 +1369,7 @@
           while (col < line.length) {
             const ch = line[col];
             if (ch === ' ' || ch === '\t') { col++; continue; }
+            if (ch === '#') break; // Skip single-line comment
             const startCol = col + 1;
 
             if (ch === '"') {
@@ -1507,9 +1508,12 @@
             continue;
           }
 
-          if (firstTok.lexeme === 'chal') {
+          if (firstTok.lexeme === 'chal' || (firstTok.type === 'KEYWORD' && DATA_TYPES.has(firstTok.lexeme))) {
             let varType = 'auto', nameIdx = 1;
-            if (lineTokens[1] && lineTokens[1].type === 'KEYWORD' && DATA_TYPES.has(lineTokens[1].lexeme)) {
+            if (DATA_TYPES.has(firstTok.lexeme)) {
+              varType = firstTok.lexeme;
+              nameIdx = 1;
+            } else if (lineTokens[1] && lineTokens[1].type === 'KEYWORD' && DATA_TYPES.has(lineTokens[1].lexeme)) {
               varType = lineTokens[1].lexeme;
               nameIdx = 2;
             }
@@ -1581,6 +1585,7 @@
           { lhs: 'P', rhs: ['S'] },
           { lhs: 'SL', rhs: ['S', 'SL'] },
           { lhs: 'SL', rhs: [EPS] },
+          { lhs: 'S', rhs: ['T', 'id', '=', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
@@ -1625,6 +1630,7 @@
           { lhs: 'P', rhs: ['S'] },
           { lhs: 'SL', rhs: ['SL', 'S'] },
           { lhs: 'SL', rhs: ['S'] },
+          { lhs: 'S', rhs: ['T', 'id', '=', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
           { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
