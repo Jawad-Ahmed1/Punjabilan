@@ -430,6 +430,41 @@
       overflow: hidden;
     }
 
+    /* IDE-style syntax layer: the textarea remains the editable surface while
+       the pre-rendered layer supplies readable token colours underneath it. */
+    .code-highlight {
+      position: absolute;
+      inset: 0 0 0 46px;
+      padding: 10px 14px;
+      margin: 0;
+      overflow: auto;
+      pointer-events: none;
+      white-space: pre;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 4;
+      color: var(--ink);
+    }
+    .code-highlight .hl-keyword { color: #9b36c8; font-weight: 600; }
+    .code-highlight .hl-identifier { color: #1769aa; }
+    .code-highlight .hl-number { color: #b45309; }
+    .code-highlight .hl-string, .code-highlight .hl-char { color: #16803c; }
+    .code-highlight .hl-operator { color: #c02626; font-weight: 600; }
+    .code-highlight .hl-delimiter { color: #7c3aed; }
+    .code-highlight .hl-terminator { color: #b42372; font-weight: 600; }
+    .code-highlight .hl-comment { color: #708090; font-style: italic; }
+    [data-theme="dark"] .code-highlight .hl-keyword { color: #d78cff; }
+    [data-theme="dark"] .code-highlight .hl-identifier { color: #7dc4ff; }
+    [data-theme="dark"] .code-highlight .hl-number { color: #f5b86b; }
+    [data-theme="dark"] .code-highlight .hl-string, [data-theme="dark"] .code-highlight .hl-char { color: #86e29d; }
+    [data-theme="dark"] .code-highlight .hl-operator { color: #ff8585; }
+    [data-theme="dark"] .code-highlight .hl-delimiter { color: #c6a4ff; }
+    [data-theme="dark"] .code-highlight .hl-terminator { color: #ff9bd2; }
+    [data-theme="dark"] .code-highlight .hl-comment { color: #8292a2; }
+    .code-textarea { position: relative; z-index: 1; background: transparent; color: transparent; caret-color: var(--ink); }
+    .code-textarea::selection { background: rgba(90, 140, 220, 0.28); color: transparent; }
+
     .line-numbers {
       width: 46px;
       padding: 10px 10px 10px 0;
@@ -612,6 +647,95 @@
       display: flex;
     }
 
+    .summary-detail-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px; }
+    .summary-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 16px 18px; border: 1px solid var(--border); border-left: 4px solid var(--ink); background: var(--bg-sidebar); border-radius: 6px; margin-bottom: 16px; }
+    .summary-hero h2 { font-size: 17px; margin-bottom: 4px; }
+    .summary-hero p { color: var(--ink-muted); font-size: 12.5px; }
+    .summary-status { font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 5px 9px; border: 1px solid var(--border); background: var(--bg-base); white-space: nowrap; }
+    .summary-status.ok { color: #16803c; border-color: #16803c; }
+    .summary-status.warn { color: #b45309; border-color: #b45309; }
+    .summary-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .summary-stat { padding: 12px; background: var(--bg-base); border: 1px solid var(--border); border-radius: 5px; }
+    .summary-stat-label { display: block; color: var(--ink-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    .summary-stat-value { display: block; margin-top: 4px; font: 600 20px var(--font-mono); }
+    .summary-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+    .summary-section { border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+    .summary-section h3 { padding: 9px 12px; background: var(--bg-elevated); border-bottom: 1px solid var(--border); font-size: 12px; }
+    .summary-section ul { list-style: none; padding: 10px 12px; color: var(--ink-soft); font-size: 12.5px; }
+    .summary-section li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--border-subtle); }
+    .summary-section li:last-child { border-bottom: 0; }
+    @media (max-width: 760px) { .summary-columns { grid-template-columns: 1fr; } .summary-hero { flex-direction: column; } }
+
+    /* Color system: keeps the original compact IDE layout, but gives each
+       compiler stage a clear visual identity. */
+    :root {
+      --bg-canvas: #f5f7fb;
+      --bg-sidebar: #eef2f8;
+      --bg-elevated: #e8eef8;
+      --bg-hover: #e1e9f5;
+      --border: #cbd6e6;
+      --border-subtle: #e6ebf3;
+      --ink: #182338;
+      --ink-soft: #34435c;
+      --ink-muted: #6a7890;
+      --brand-blue: #2563eb;
+      --brand-purple: #7c3aed;
+      --brand-green: #059669;
+      --brand-orange: #d97706;
+      --brand-pink: #db2777;
+    }
+    [data-theme="dark"] {
+      --bg-canvas: #0f172a;
+      --bg-sidebar: #17213a;
+      --bg-elevated: #202d49;
+      --bg-hover: #263757;
+      --border: #344665;
+      --border-subtle: #253552;
+      --ink: #eef4ff;
+      --ink-soft: #c5d2e8;
+      --ink-muted: #8ea0be;
+    }
+    .sidebar-brand { background: linear-gradient(135deg, rgba(37,99,235,.12), rgba(124,58,237,.1)); }
+    .brand-title { color: var(--brand-blue); }
+    .nav-item.active { border-left-color: var(--brand-blue); color: var(--brand-blue); background: color-mix(in srgb, var(--brand-blue) 10%, var(--bg-base)); }
+    .nav-item:nth-child(2).active { border-left-color: var(--brand-purple); color: var(--brand-purple); }
+    .nav-item:nth-child(3).active { border-left-color: var(--brand-green); color: var(--brand-green); }
+    .phase-badge { color: var(--brand-purple); border-color: #b9a3f4; background: #f2edff; }
+    [data-theme="dark"] .phase-badge { background: #302454; border-color: #7253b8; }
+    .header-bar { background: linear-gradient(90deg, var(--bg-base), color-mix(in srgb, var(--brand-blue) 5%, var(--bg-base))); }
+    .editor-panel { border-top: 3px solid var(--brand-blue); box-shadow: 0 8px 24px rgba(37,99,235,.08); }
+    .tabs-panel { border-top: 3px solid var(--brand-purple); box-shadow: 0 8px 24px rgba(124,58,237,.07); }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #4f46e5); border-color: #2563eb; }
+    .btn-primary:hover { background: linear-gradient(135deg, #1d4ed8, #4338ca); }
+    .tab-btn[aria-selected="true"] { color: var(--brand-purple); border-bottom-color: var(--brand-purple); }
+    .tab-btn:nth-child(1)[aria-selected="true"] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
+    .tab-btn:nth-child(2)[aria-selected="true"] { color: var(--brand-purple); border-bottom-color: var(--brand-purple); }
+    .tab-btn:nth-child(3)[aria-selected="true"] { color: #dc2626; border-bottom-color: #dc2626; }
+    .tab-btn:nth-child(4)[aria-selected="true"] { color: var(--brand-green); border-bottom-color: var(--brand-green); }
+    .tab-count { color: var(--brand-blue); border-color: #a9c3f5; background: #eef5ff; }
+    .tab-btn[aria-selected="true"] .tab-count { background: currentColor; border-color: currentColor; color: #fff; }
+    table.data-table thead { background: linear-gradient(90deg, #eaf0ff, #f4efff); }
+    [data-theme="dark"] table.data-table thead { background: linear-gradient(90deg, #1c2d50, #302650); }
+    table.data-table tbody tr:hover { background: color-mix(in srgb, var(--brand-blue) 7%, var(--bg-base)); }
+    .badge-KEYWORD { color: #6d28d9; background: #f1eafe; border-color: #c4b5fd; }
+    .badge-IDENTIFIER { color: #0369a1; background: #e0f2fe; border-color: #7dd3fc; }
+    .badge-NUMBER { color: #b45309; background: #fff4dc; border-color: #f4c77d; }
+    .badge-OPERATOR { color: #be123c; background: #ffe4e9; border-color: #fda4af; border-style: solid; }
+    .badge-DELIMITER { color: #0f766e; background: #dffaf5; border-color: #83d9cc; }
+    .badge-STRING { color: #15803d; background: #e4f9e9; border-color: #86d49a; }
+    .badge-TERMINATOR { color: #9d174d; background: #fce7f3; border-color: #f3a8ca; }
+    [data-theme="dark"] .badge-KEYWORD { color: #dfc7ff; background: #3c2b61; }
+    [data-theme="dark"] .badge-IDENTIFIER { color: #9bdcff; background: #173b59; }
+    [data-theme="dark"] .badge-NUMBER { color: #ffd28d; background: #513a1d; }
+    [data-theme="dark"] .badge-OPERATOR { color: #ffb1bf; background: #552638; }
+    [data-theme="dark"] .badge-DELIMITER { color: #a0f2e5; background: #164a47; }
+    [data-theme="dark"] .badge-STRING { color: #a8f2b7; background: #1d4b2c; }
+    [data-theme="dark"] .badge-TERMINATOR { color: #ffc1df; background: #542542; }
+    .status-banner, .success-state { border-left-color: var(--brand-green); background: #eafaf2; }
+    .error-card { border-left-color: #ef4444; background: #fff7f7; }
+    [data-theme="dark"] .status-banner, [data-theme="dark"] .success-state { background: #153b2e; }
+    [data-theme="dark"] .error-card { background: #401f29; }
+
     .table-scroll {
       flex: 1;
       min-height: 0;
@@ -692,6 +816,21 @@
     .badge-TERMINATOR { color: var(--bg-base); background-color: var(--ink-soft); border-color: var(--ink); }
     .badge-scope-global { color: var(--bg-base); background-color: var(--ink); }
     .badge-scope-local { color: var(--ink); background-color: var(--bg-base); border-color: var(--ink); }
+    /* Keep token colours authoritative after the legacy monochrome defaults. */
+    .badge-KEYWORD { color: #6d28d9; background: #f1eafe; border-color: #c4b5fd; }
+    .badge-IDENTIFIER { color: #0369a1; background: #e0f2fe; border-color: #7dd3fc; }
+    .badge-NUMBER { color: #b45309; background: #fff4dc; border-color: #f4c77d; }
+    .badge-OPERATOR { color: #be123c; background: #ffe4e9; border-color: #fda4af; border-style: solid; }
+    .badge-DELIMITER { color: #0f766e; background: #dffaf5; border-color: #83d9cc; }
+    .badge-STRING { color: #15803d; background: #e4f9e9; border-color: #86d49a; }
+    .badge-TERMINATOR { color: #9d174d; background: #fce7f3; border-color: #f3a8ca; }
+    [data-theme="dark"] .badge-KEYWORD { color: #dfc7ff; background: #3c2b61; }
+    [data-theme="dark"] .badge-IDENTIFIER { color: #9bdcff; background: #173b59; }
+    [data-theme="dark"] .badge-NUMBER { color: #ffd28d; background: #513a1d; }
+    [data-theme="dark"] .badge-OPERATOR { color: #ffb1bf; background: #552638; }
+    [data-theme="dark"] .badge-DELIMITER { color: #a0f2e5; background: #164a47; }
+    [data-theme="dark"] .badge-STRING { color: #a8f2b7; background: #1d4b2c; }
+    [data-theme="dark"] .badge-TERMINATOR { color: #ffc1df; background: #542542; }
 
     /* Summary Footer Bar */
     .summary-bar {
@@ -927,6 +1066,258 @@
       .nav-step { width: auto; }
       .split-grid { grid-template-columns: 1fr; }
     }
+    /* Two-column workbench: source stays visible while analyzer output changes on the right. */
+    .workspace-content {
+      display: grid;
+      grid-template-columns: minmax(360px, var(--editor-width, 40%)) minmax(520px, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: stretch;
+      gap: 14px;
+      padding: 14px 18px 18px;
+      position: relative;
+    }
+    .editor-panel {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      min-height: 0;
+      height: 100%;
+      flex: none;
+    }
+    .syntax-controls {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .tabs-panel {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      min-height: 0;
+      height: 100%;
+      flex: none;
+    }
+    .syntax-controls.visible ~ .tabs-panel { grid-row: 2; }
+    .syntax-controls.visible ~ #lexical-tabs-panel,
+    .syntax-controls.visible ~ #semantic-tabs-panel { display: none; }
+    .syntax-controls:not(.visible) ~ #lexical-tabs-panel,
+    .syntax-controls:not(.visible) ~ #semantic-tabs-panel { grid-row: 1 / 3; }
+    .editor-panel .panel-titlebar { min-height: 48px; padding: 8px 12px; }
+    .editor-panel .panel-title { min-width: 0; flex-wrap: wrap; }
+    .editor-panel .select-control { max-width: 220px; }
+    .tabs-panel .tab-bar { min-height: 45px; }
+    .tabs-panel .tab-content-area { min-height: 0; }
+    .workspace-divider {
+      position: absolute;
+      z-index: 20;
+      top: 14px;
+      bottom: 18px;
+      left: calc(var(--editor-width, 40%) + 11px);
+      width: 8px;
+      transform: translateX(-50%);
+      cursor: col-resize;
+      touch-action: none;
+    }
+    .workspace-divider::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 3px;
+      width: 2px;
+      background: var(--border);
+      transition: background .15s ease, width .15s ease;
+    }
+    .workspace-divider:hover::before,
+    .workspace-divider.is-dragging::before { left: 2px; width: 4px; background: var(--brand-blue); }
+    @media (max-width: 1050px) {
+      .workspace-content { grid-template-columns: minmax(300px, .7fr) minmax(420px, 1.3fr); }
+      .editor-panel .select-control { max-width: 160px; }
+    }
+    @media (max-width: 800px) {
+      html, body { overflow: auto; }
+      .app-shell { min-height: 100vh; height: auto; overflow: visible; }
+      .workspace-content { display: flex; flex-direction: column; overflow: visible; }
+      .workspace-divider { display: none; }
+      .editor-panel, .tabs-panel { height: 52vh; min-height: 320px; }
+      .syntax-controls { order: 2; }
+      .editor-panel { order: 1; }
+      .tabs-panel { order: 3; }
+      .syntax-controls.visible ~ .tabs-panel { display: flex; }
+    }
+
+    /* Navigation dock: compact top bar, with the workspace below it. */
+    .app-shell { flex-direction: column; }
+    .sidebar {
+      order: 1;
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      min-height: 64px;
+      flex-direction: row;
+      align-items: stretch;
+      border-right: none;
+      border-left: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-brand {
+      width: 218px;
+      min-width: 218px;
+      padding: 10px 16px;
+      border-right: 1px solid var(--border);
+      border-bottom: none;
+    }
+    .nav-section-label { display: none; }
+    .nav-list {
+      flex-direction: row;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 10px;
+      overflow-x: auto;
+    }
+    .nav-item {
+      min-width: max-content;
+      padding: 8px 11px;
+      border-left: none;
+      border-bottom: 3px solid transparent;
+    }
+    .nav-item.active,
+    .nav-item:nth-child(2).active,
+    .nav-item:nth-child(3).active {
+      border-left: none;
+      border-bottom-color: var(--brand-blue);
+    }
+    .sidebar-footer { display: none; }
+    .main-area { order: 2; min-height: 0; }
+    @media (max-width: 800px) {
+      .sidebar {
+        min-height: 58px;
+        max-height: none;
+      }
+      .sidebar-brand {
+        width: 170px;
+        min-width: 170px;
+      }
+      .main-area {
+        order: 2;
+        min-height: calc(100vh - 58px);
+      }
+    }
+    @media (max-width: 560px) {
+      .sidebar {
+        display: block;
+      }
+      .sidebar-brand {
+        width: 100%;
+        min-width: 0;
+        padding: 8px 12px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-list { min-height: 48px; }
+      .main-area { min-height: calc(100vh - 112px); }
+    }
+    .dfa-simulation { min-height: 100%; display: flex; flex-direction: column; background: var(--bg-base); }
+    .dfa-sim-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); }
+    .dfa-sim-toolbar strong { display: block; font-size: 13px; color: var(--ink); }
+    #dfa-sim-status { display: block; margin-top: 2px; color: var(--ink-muted); font: 11px var(--font-mono); }
+    .dfa-sim-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+    .dfa-speed { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 11px; }
+    .dfa-speed .select-control { padding: 4px 6px; font-size: 11px; }
+    .dfa-progress { height: 4px; background: var(--bg-elevated); }
+    .dfa-progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2563eb, #8b5cf6); transition: width .2s ease; }
+    .dfa-svg-scroll { flex: 1; min-height: 280px; overflow: auto; padding: 14px 8px 8px; }
+    .dfa-simulation-svg { display: block; min-width: 720px; }
+    .dfa-state, .dfa-transition { transition: opacity .2s ease, filter .2s ease, stroke .2s ease; }
+    .dfa-state.is-current { filter: drop-shadow(0 0 7px rgba(37, 99, 235, .75)); }
+    .dfa-state.is-current circle:first-child { stroke: #2563eb; stroke-width: 4; }
+    .dfa-transition.is-current { stroke: #2563eb; stroke-width: 4; }
+    .dfa-legend { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 8px 14px; border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 11px; }
+    .dfa-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #2563eb; }
+    .legend-accept { border-color: #16a34a; box-shadow: inset 0 0 0 2px var(--bg-base); }
+    .legend-transition { border-radius: 2px; border: 0; background: #64748b; }
+    /* VS Code-inspired workbench skin: quiet surfaces, blue focus states,
+       compact chrome and readable editor contrast. */
+    [data-theme="dark"] {
+      --bg-base: #1e1e1e;
+      --bg-canvas: #181818;
+      --bg-sidebar: #252526;
+      --bg-panel: #1e1e1e;
+      --bg-elevated: #2d2d30;
+      --bg-hover: #2a2d2e;
+      --ink: #d4d4d4;
+      --ink-soft: #c5c5c5;
+      --ink-muted: #858585;
+      --border: #3c3c3c;
+      --border-subtle: #2b2b2b;
+      --border-strong: #007acc;
+      --scroll-thumb: #424242;
+      --scroll-thumb-hover: #5a5a5a;
+      --brand-blue: #007acc;
+      --brand-purple: #c586c0;
+      --brand-green: #4ec9b0;
+      --brand-orange: #ce9178;
+      --brand-pink: #d16969;
+    }
+    html, body { background: var(--bg-base); color: var(--ink); }
+    [data-theme="dark"] .sidebar { background: #252526; border-bottom-color: #3c3c3c; }
+    .sidebar-brand { background: #252526; border-color: #3c3c3c; }
+    .brand-title { color: #4fc1ff; }
+    .brand-subtitle, .nav-section-label, .sidebar-footer { color: #858585; }
+    .nav-item { color: #cccccc; border-radius: 0; }
+    .nav-item:hover:not(.disabled):not(.active) { background: #2a2d2e; color: #ffffff; }
+    .nav-item.active, .nav-item:nth-child(2).active, .nav-item:nth-child(3).active { color: #ffffff; background: #37373d; border-bottom-color: #007acc; box-shadow: none; }
+    .main-area { background: #1e1e1e; }
+    .header-bar { background: #1e1e1e; border-color: #3c3c3c; }
+    .breadcrumb { color: #ffffff; }
+    .header-desc { color: #858585; }
+    .phase-badge { color: #4fc1ff; background: #1f3342; border-color: #007acc; }
+    .workspace-content { background: #181818; }
+    .editor-panel, .tabs-panel, .syntax-controls { background: #1e1e1e; border-color: #3c3c3c; box-shadow: none; }
+    .editor-panel { border-top-color: #007acc; }
+    .tabs-panel { border-top-color: #c586c0; }
+    .panel-titlebar, .tab-bar, .dfa-sim-toolbar { background: #252526; border-color: #3c3c3c; }
+    .panel-title, .tab-btn { color: #cccccc; }
+    .tab-btn:hover { background: #2a2d2e; color: #ffffff; }
+    .tab-btn[aria-selected="true"] { color: #4fc1ff; border-bottom-color: #007acc; }
+    .tab-count { color: #d4d4d4; background: #333333; border-color: #555555; }
+    .tab-btn[aria-selected="true"] .tab-count { background: #007acc; border-color: #007acc; color: #ffffff; }
+    .file-pill, .select-control, .btn-muted { color: #cccccc; background: #2d2d30; border-color: #555555; }
+    .select-control option { background: #252526; color: #d4d4d4; }
+    .btn-primary { background: #0e639c; border-color: #1177bb; }
+    .btn-primary:hover { background: #1177bb; }
+    .line-numbers { background: #1e1e1e; border-color: #333333; color: #858585; }
+    .code-textarea, .code-highlight { background: #1e1e1e; }
+    .code-highlight .hl-keyword { color: #c586c0; }
+    .code-highlight .hl-identifier { color: #9cdcfe; }
+    .code-highlight .hl-number { color: #b5cea8; }
+    .code-highlight .hl-string, .code-highlight .hl-char { color: #ce9178; }
+    .code-highlight .hl-operator { color: #d4d4d4; }
+    .code-highlight .hl-delimiter { color: #d4d4d4; }
+    .code-highlight .hl-terminator { color: #4ec9b0; }
+    .code-highlight .hl-comment { color: #6a9955; }
+    table.data-table thead { background: #252526; }
+    table.data-table th { color: #858585; border-color: #3c3c3c; }
+    table.data-table td { border-color: #2b2b2b; }
+    table.data-table tbody tr:hover { background: #2a2d2e; }
+    .empty-state, .summary-section, .summary-stat, .summary-hero { background: #1e1e1e; border-color: #3c3c3c; }
+    .summary-hero { border-left-color: #007acc; }
+    .summary-section h3 { background: #252526; border-color: #3c3c3c; }
+    .status-banner, .success-state { background: #1e3529; border-color: #3c3c3c; border-left-color: #4ec9b0; }
+    .error-card { background: #351f22; border-color: #3c3c3c; border-left-color: #f14c4c; }
+    .workspace-divider::before { background: #3c3c3c; }
+    .workspace-divider:hover::before, .workspace-divider.is-dragging::before { background: #007acc; }
+    .dfa-progress { background: #333333; }
+    .severity-tag { color: #4fc1ff; }
+    .viz-viewport { background: #1e1e1e; border-color: #3c3c3c; }
+    .viz-toolbar { background: #252526; border-color: #3c3c3c; }
+    .tree-viewport { display: flex; flex-direction: column; height: 100%; min-height: 360px; overflow: hidden; border: 1px solid var(--border); }
+    .tree-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; flex-shrink: 0; }
+    .tree-scroll-canvas { flex: 1; overflow: auto; padding: 18px; }
+    .tree-scroll-canvas svg { display: block; margin: 0 auto; transform-origin: top left; }
+    .viz-controls { display: flex; align-items: center; gap: 5px; }
+    .viz-btn { min-width: 25px; height: 24px; padding: 0 6px; color: var(--ink); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 3px; cursor: pointer; font: 600 12px var(--font-mono); }
+    .viz-btn:hover { color: #fff; background: var(--brand-blue); border-color: var(--brand-blue); }
+    .viz-zoom-label { min-width: 42px; text-align: center; color: var(--ink-muted); font: 11px var(--font-mono); }
   </style>
 </head>
 <body>
@@ -1045,6 +1436,7 @@
 
           <div class="editor-body">
             <div id="line-numbers" class="line-numbers" aria-hidden="true"></div>
+            <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
             <textarea
               id="code-editor"
               class="code-textarea"
@@ -1056,6 +1448,8 @@
             ></textarea>
           </div>
         </section>
+
+        <div id="workspace-divider" class="workspace-divider" role="separator" aria-orientation="vertical" aria-label="Resize editor and analyzer panels" aria-valuemin="25" aria-valuemax="70" aria-valuenow="40" tabindex="0" title="Drag to resize panels"></div>
 
         <!-- Syntax Analyzer Controls Bar (Phase 2 only) -->
         <section id="syntax-controls" class="syntax-controls" aria-label="Parser Strategy Selection">
@@ -1080,7 +1474,10 @@
         <!-- Phase 1: Lexical Analyzer Tabs Panel -->
         <section id="lexical-tabs-panel" class="tabs-panel visible" aria-label="Lexer Output">
           <div class="tab-bar" role="tablist" aria-label="Lexical Analysis Views">
-            <button id="tab-btn-tokenizer" class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-pane-tokenizer" type="button">
+            <button id="tab-btn-summary" class="tab-btn" role="tab" aria-selected="true" aria-controls="tab-pane-summary" type="button">
+              Summary <span id="count-summary" class="tab-count">—</span>
+            </button>
+            <button id="tab-btn-tokenizer" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-tokenizer" type="button">
               Tokenizer <span id="count-tokens" class="tab-count">0</span>
             </button>
             <button id="tab-btn-errors" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-pane-errors" type="button">
@@ -1098,7 +1495,12 @@
           </div>
 
           <div class="tab-content-area">
-            <div id="tab-pane-tokenizer" class="tab-pane active" role="tabpanel" aria-labelledby="tab-btn-tokenizer">
+            <div id="tab-pane-summary" class="tab-pane active" role="tabpanel" aria-labelledby="tab-btn-summary">
+              <div id="lexical-summary-content" class="summary-detail-scroll">
+                <div class="empty-state"><div class="empty-state-tag">Overview</div><div class="empty-state-text">Run the lexer to see a complete lexical analysis summary.</div></div>
+              </div>
+            </div>
+            <div id="tab-pane-tokenizer" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-tokenizer">
               <div id="tokenizer-content" class="table-scroll">
                 <div class="empty-state">
                   <div class="empty-state-tag">Ready</div>
@@ -1220,13 +1622,16 @@
         <section id="semantic-tabs-panel" class="tabs-panel" aria-label="Semantic Analyzer Output">
           <div class="tab-bar" role="tablist" aria-label="Semantic Analysis Views">
             <button id="semtab-btn-symbols" class="tab-btn" role="tab" aria-selected="true" aria-controls="semtab-pane-symbols" type="button">
-              Symbol Table <span id="count-sem-symbols" class="tab-count">0</span>
-            </button>
-            <button id="semtab-btn-errors" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-errors" type="button">
-              Semantic Errors <span id="count-sem-errors" class="tab-count">0</span>
+              Unique Identifier <span id="count-sem-symbols" class="tab-count">0</span><span id="count-sem-errors" class="tab-count">0</span>
             </button>
             <button id="semtab-btn-sdd" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-sdd" type="button">
-              Checks &amp; SDD
+              SDD
+            </button>
+            <button id="semtab-btn-parse-tree" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-parse-tree" type="button">
+              Parse Tree
+            </button>
+            <button id="semtab-btn-annotated-tree" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-annotated-tree" type="button">
+              Annotated Parse Tree
             </button>
           </div>
 
@@ -1239,15 +1644,7 @@
                   <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to generate the scoped symbol table</div>
                 </div>
               </div>
-            </div>
-
-            <div id="semtab-pane-errors" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-errors">
-              <div id="sem-errors-content" class="error-list">
-                <div class="empty-state">
-                  <div class="empty-state-tag">Diagnostics</div>
-                  <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to check declarations and types</div>
-                </div>
-              </div>
+              <div id="sem-errors-content" class="error-list" style="max-height: 32%; flex: 0 0 auto;"></div>
             </div>
 
             <div id="semtab-pane-sdd" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-sdd">
@@ -1257,6 +1654,14 @@
                   <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to inspect semantic checks, SDD rules &amp; activation records</div>
                 </div>
               </div>
+            </div>
+
+            <div id="semtab-pane-parse-tree" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-parse-tree">
+              <div id="sem-parse-tree-content" class="svg-stage"><div class="empty-state"><div class="empty-state-tag">Parse Tree</div><div class="empty-state-text">Run Syntax Analysis first to generate the parse tree.</div></div></div>
+            </div>
+
+            <div id="semtab-pane-annotated-tree" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-annotated-tree">
+              <div id="sem-annotated-tree-content" class="svg-stage"><div class="empty-state"><div class="empty-state-tag">Semantic Tree</div><div class="empty-state-text">Run Semantic Analysis to annotate the parse tree with types and scopes.</div></div></div>
             </div>
           </div>
         </section>
@@ -1277,7 +1682,7 @@
       const { KEYWORD_DOCS, runPunjabiLexer } = window.PunjabiLexer;
       const {
         EOF, mapTokensForParser, runLL1Parser, runRecursiveDescent,
-        runOperatorPrecedence, runLRParser, buildAST
+        runOperatorPrecedence, runLRParser, buildAST, astToVisualTree
       } = window.PunjabiParser;
       const { runSemanticAnalyzer } = window.PunjabiSemantic;
       const { EXAMPLES, SAMPLES } = window.PunjabiExamples;
@@ -1291,35 +1696,31 @@
         if (!lineText.trim()) {
           return `<div class="empty-state"><div class="empty-state-tag">Blank</div><div class="empty-state-text">Selected line is empty.</div></div>`;
         }
+        if (!lineTokens || lineTokens.length === 0) return `<div class="empty-state"><div class="empty-state-tag">Comment</div><div class="empty-state-text">Line contains no lexable tokens.</div></div>`;
 
-        // Build clean state chain for the tokens on this line
-        const boxW = 148, gap = 46, startX = 24, y = 78;
-        const totalW = Math.max(600, startX + (lineTokens.length + 1) * (boxW + gap));
-        let svg = `<svg width="${totalW}" height="210" viewBox="0 0 ${totalW} 210" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">`;
-        svg += `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)"/></marker></defs>`;
-        svg += `<text x="24" y="26" font-size="12" font-weight="600" fill="var(--ink)">Source Line: ${escapeHtml(lineText.trim())}</text>`;
+        const r = 27, stepX = 142, startX = 76, cy = 128;
+        const totalW = Math.max(720, startX + lineTokens.length * stepX + 90);
+        const colour = { KEYWORD: '#8b5cf6', IDENTIFIER: '#0284c7', NUMBER: '#d97706', STRING: '#16a34a', CHAR: '#16a34a', OPERATOR: '#e11d48', DELIMITER: '#0f766e', TERMINATOR: '#db2777' };
+        let svg = `<svg width="${totalW}" height="260" viewBox="0 0 ${totalW} 260" xmlns="http://www.w3.org/2000/svg" class="compiler-svg dfa-simulation-svg">`;
+        svg += `<defs><marker id="lex-dfa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>`;
+        svg += `<text x="20" y="25" font-size="12" font-weight="700" fill="var(--ink)">Input: ${escapeHtml(lineText.trim())}</text>`;
+        svg += `<text x="20" y="45" font-size="11" fill="var(--ink-muted)">Token recognition path • q0 = start • double circle = accepting state</text>`;
+        svg += `<line x1="15" y1="${cy}" x2="${startX - r - 5}" y2="${cy}" stroke="#2563eb" stroke-width="2" marker-end="url(#lex-dfa-arrow)"/><text x="18" y="${cy - 10}" font-size="10" font-weight="700" fill="#2563eb">start</text>`;
 
-        // Start state q0
-        svg += `<circle cx="${startX + 26}" cy="${y + 24}" r="22" fill="var(--bg-base)" stroke="var(--ink)" stroke-width="2"/>`;
-        svg += `<text x="${startX + 26}" y="${y + 28}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">q0</text>`;
-
-        let curX = startX + 48;
+        const stateX = (idx) => startX + idx * stepX;
         lineTokens.forEach((tok, idx) => {
-          const nextX = curX + gap;
-          svg += `<line x1="${curX}" y1="${y + 24}" x2="${nextX}" y2="${y + 24}" stroke="var(--ink)" stroke-width="1.5" marker-end="url(#arr)"/>`;
-          svg += `<text x="${curX + gap / 2}" y="${y + 14}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">${escapeHtml(tok.lexeme.slice(0, 10))}</text>`;
-
-          // Accepting state box
-          svg += `<rect x="${nextX}" y="${y}" width="${boxW}" height="48" rx="4" fill="var(--bg-sidebar)" stroke="var(--ink)" stroke-width="1.5"/>`;
-          svg += `<rect x="${nextX + 3}" y="${y + 3}" width="${boxW - 6}" height="42" rx="3" fill="none" stroke="var(--ink)" stroke-width="1"/>`;
-          svg += `<text x="${nextX + boxW / 2}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">q${idx + 1} (${tok.type})</text>`;
-          svg += `<text x="${nextX + boxW / 2}" y="${y + 36}" text-anchor="middle" font-size="11" fill="var(--ink-soft)">${escapeHtml(tok.lexeme.slice(0, 18))}</text>`;
-
-          curX = nextX + boxW;
+          const prevX = stateX(idx), nextX = stateX(idx + 1), midX = (prevX + nextX) / 2;
+          svg += `<line class="dfa-transition dfa-step-${idx}" x1="${prevX + r}" y1="${cy}" x2="${nextX - r - 4}" y2="${cy}" stroke="#64748b" stroke-width="2" marker-end="url(#lex-dfa-arrow)"/>`;
+          svg += `<rect x="${midX - 49}" y="${cy - 38}" width="98" height="22" rx="5" fill="var(--bg-elevated)" stroke="${colour[tok.type] || '#64748b'}"/><text x="${midX}" y="${cy - 23}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${escapeHtml(tok.lexeme.slice(0, 14))}</text>`;
         });
-
+        for (let idx = 0; idx <= lineTokens.length; idx++) {
+          const x = stateX(idx), isAccept = idx > 0, token = lineTokens[idx - 1];
+          const stroke = isAccept ? (colour[token.type] || '#2563eb') : '#2563eb';
+          svg += `<g class="dfa-state dfa-state-${idx}" data-state-index="${idx}"><circle cx="${x}" cy="${cy}" r="${r}" fill="var(--bg-base)" stroke="${stroke}" stroke-width="2.5"/>${isAccept ? `<circle cx="${x}" cy="${cy}" r="${r - 6}" fill="none" stroke="${stroke}" stroke-width="1.6"/>` : ''}<text x="${x}" y="${cy + 5}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">q${idx}</text><text x="${x}" y="${cy + 49}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${isAccept ? escapeHtml(token.type) : 'start'}</text></g>`;
+        }
         svg += `</svg>`;
-        return svg;
+        const stepCount = lineTokens.length + 1;
+        return `<div class="dfa-simulation" data-dfa-steps="${stepCount}"><div class="dfa-sim-toolbar"><div><strong>Lexical DFA simulation</strong><span id="dfa-sim-status">Ready at q0</span></div><div class="dfa-sim-actions"><button type="button" class="btn btn-muted btn-sm" data-dfa-action="reset">Reset</button><button type="button" class="btn btn-muted btn-sm" data-dfa-action="step">Next step</button><button type="button" class="btn btn-primary btn-sm" data-dfa-action="play">▶ Play</button><label class="dfa-speed">Speed <select class="select-control" data-dfa-speed><option value="900">Slow</option><option value="500" selected>Normal</option><option value="220">Fast</option></select></label></div></div><div class="dfa-progress"><span data-dfa-progress></span></div><div class="dfa-svg-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start state</span><span><i class="legend-dot legend-accept"></i>Accepting token state</span><span><i class="legend-dot legend-transition"></i>Transition label = consumed lexeme</span></div></div>`;
       }
 
       function renderLRDFASvg(grammar, lrData) {
@@ -1425,7 +1826,8 @@
         }
         draw(root);
 
-        return `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">${edges}${nodes}</svg>`;
+        const svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">${edges}${nodes}</svg>`;
+        return `<div class="tree-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">Parse Tree</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="tree-scroll-canvas">${svg}</div></div>`;
       }
 
       // =========================================================================
@@ -1440,6 +1842,7 @@
 
       const editorEl = document.getElementById('code-editor');
       const lineNumbersEl = document.getElementById('line-numbers');
+      const codeHighlightEl = document.getElementById('code-highlight');
       const sampleSelect = document.getElementById('sample-select');
       const runLexerBtn = document.getElementById('run-lexer-btn');
       const runParserBtn = document.getElementById('run-parser-btn');
@@ -1454,9 +1857,12 @@
       const lexicalPanelEl = document.getElementById('lexical-tabs-panel');
       const syntaxPanelEl = document.getElementById('syntax-tabs-panel');
       const semanticPanelEl = document.getElementById('semantic-tabs-panel');
+      const workspaceEl = document.querySelector('.workspace-content');
+      const workspaceDividerEl = document.getElementById('workspace-divider');
 
       // Lexical tab elements
       const lexTabButtons = [
+        document.getElementById('tab-btn-summary'),
         document.getElementById('tab-btn-tokenizer'),
         document.getElementById('tab-btn-errors'),
         document.getElementById('tab-btn-symbols'),
@@ -1464,6 +1870,7 @@
         document.getElementById('tab-btn-keywords')
       ];
       const lexTabPanes = [
+        document.getElementById('tab-pane-summary'),
         document.getElementById('tab-pane-tokenizer'),
         document.getElementById('tab-pane-errors'),
         document.getElementById('tab-pane-symbols'),
@@ -1488,6 +1895,7 @@
       ];
 
       const tokenizerContentEl = document.getElementById('tokenizer-content');
+      const lexicalSummaryContentEl = document.getElementById('lexical-summary-content');
       const tokenizerSummaryEl = document.getElementById('tokenizer-summary');
       const errorsContentEl = document.getElementById('errors-content');
       const symbolsContentEl = document.getElementById('symbols-content');
@@ -1510,13 +1918,15 @@
       // Semantic tab elements
       const semTabButtons = [
         document.getElementById('semtab-btn-symbols'),
-        document.getElementById('semtab-btn-errors'),
-        document.getElementById('semtab-btn-sdd')
+        document.getElementById('semtab-btn-sdd'),
+        document.getElementById('semtab-btn-parse-tree'),
+        document.getElementById('semtab-btn-annotated-tree')
       ];
       const semTabPanes = [
         document.getElementById('semtab-pane-symbols'),
-        document.getElementById('semtab-pane-errors'),
-        document.getElementById('semtab-pane-sdd')
+        document.getElementById('semtab-pane-sdd'),
+        document.getElementById('semtab-pane-parse-tree'),
+        document.getElementById('semtab-pane-annotated-tree')
       ];
 
       const countSemSymbolsEl = document.getElementById('count-sem-symbols');
@@ -1525,8 +1935,98 @@
       const semSymbolsEl = document.getElementById('sem-symbols-content');
       const semErrorsEl = document.getElementById('sem-errors-content');
       const semSddEl = document.getElementById('sem-sdd-content');
+      const semParseTreeEl = document.getElementById('sem-parse-tree-content');
+      const semAnnotatedTreeEl = document.getElementById('sem-annotated-tree-content');
 
       let lastLexResult = null;
+
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('.viz-btn');
+        if (!button) return;
+        const viewport = button.closest('.viz-viewport');
+        if (!viewport) return;
+        const canvas = viewport.querySelector('.tree-scroll-canvas');
+        const svg = canvas?.querySelector('svg');
+        if (!svg) return;
+        let zoom = Number(viewport.getAttribute('data-zoom') || 1);
+        const action = button.getAttribute('data-viz-action');
+        if (action === 'zoom-in') zoom = Math.min(2.5, +(zoom + 0.15).toFixed(2));
+        else if (action === 'zoom-out') zoom = Math.max(0.5, +(zoom - 0.15).toFixed(2));
+        else if (action === 'zoom-reset') zoom = 1;
+        viewport.setAttribute('data-zoom', String(zoom));
+        svg.style.transform = `scale(${zoom})`;
+        const label = viewport.querySelector('.viz-zoom-label');
+        if (label) label.textContent = `${Math.round(zoom * 100)}%`;
+      });
+      let dfaTimer = null;
+      let dfaStepIndex = 0;
+
+      function updateDfaSimulation(step) {
+        const root = lexDfaContentEl.querySelector('.dfa-simulation');
+        if (!root) return;
+        const total = Number(root.getAttribute('data-dfa-steps')) || 1;
+        dfaStepIndex = Math.max(0, Math.min(total - 1, step));
+        root.querySelectorAll('.dfa-state').forEach((state) => state.classList.toggle('is-current', Number(state.getAttribute('data-state-index')) === dfaStepIndex));
+        root.querySelectorAll('.dfa-transition').forEach((edge, idx) => edge.classList.toggle('is-current', idx === dfaStepIndex - 1));
+        const status = root.querySelector('#dfa-sim-status');
+        if (status) status.textContent = dfaStepIndex === total - 1 ? `Accepted at q${dfaStepIndex}` : `Reading transition ${dfaStepIndex} of ${total - 1} • current state q${dfaStepIndex}`;
+        const progress = root.querySelector('[data-dfa-progress]');
+        if (progress) progress.style.width = `${(dfaStepIndex / Math.max(1, total - 1)) * 100}%`;
+        const play = root.querySelector('[data-dfa-action="play"]');
+        if (play) play.textContent = dfaTimer ? '❚❚ Pause' : '▶ Play';
+      }
+
+      function resetDfaSimulation() {
+        if (dfaTimer) { clearInterval(dfaTimer); dfaTimer = null; }
+        dfaStepIndex = 0;
+        updateDfaSimulation(0);
+      }
+
+      function startDfaSimulation(root) {
+        if (dfaTimer) { clearInterval(dfaTimer); dfaTimer = null; updateDfaSimulation(dfaStepIndex); return; }
+        const speed = Number(root.querySelector('[data-dfa-speed]')?.value || 500);
+        dfaTimer = setInterval(() => {
+          const total = Number(root.getAttribute('data-dfa-steps')) || 1;
+          if (dfaStepIndex >= total - 1) { clearInterval(dfaTimer); dfaTimer = null; updateDfaSimulation(dfaStepIndex); return; }
+          updateDfaSimulation(dfaStepIndex + 1);
+        }, speed);
+        updateDfaSimulation(dfaStepIndex);
+      }
+
+      // Resizable editor/analyzer split. The CSS variable keeps the drag state
+      // lightweight and preserves the layout when switching compiler phases.
+      function setEditorWidth(percent) {
+        const value = Math.max(25, Math.min(70, percent));
+        workspaceEl.style.setProperty('--editor-width', `${value}%`);
+        workspaceDividerEl.setAttribute('aria-valuenow', String(Math.round(value)));
+      }
+
+      function updateEditorWidthFromPointer(clientX) {
+        const bounds = workspaceEl.getBoundingClientRect();
+        const usableWidth = bounds.width - 36;
+        const relativeX = clientX - bounds.left - 18;
+        setEditorWidth((relativeX / usableWidth) * 100);
+      }
+
+      workspaceDividerEl.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        workspaceDividerEl.classList.add('is-dragging');
+        workspaceDividerEl.setPointerCapture(event.pointerId);
+        updateEditorWidthFromPointer(event.clientX);
+      });
+      workspaceDividerEl.addEventListener('pointermove', (event) => {
+        if (workspaceDividerEl.hasPointerCapture(event.pointerId)) updateEditorWidthFromPointer(event.clientX);
+      });
+      workspaceDividerEl.addEventListener('pointerup', (event) => {
+        workspaceDividerEl.releasePointerCapture(event.pointerId);
+        workspaceDividerEl.classList.remove('is-dragging');
+      });
+      workspaceDividerEl.addEventListener('pointercancel', () => workspaceDividerEl.classList.remove('is-dragging'));
+      workspaceDividerEl.addEventListener('keydown', (event) => {
+        const current = Number(workspaceDividerEl.getAttribute('aria-valuenow')) || 40;
+        if (event.key === 'ArrowLeft') { event.preventDefault(); setEditorWidth(current - 2); }
+        if (event.key === 'ArrowRight') { event.preventDefault(); setEditorWidth(current + 2); }
+      });
 
       // =========================================================================
       // Phase Switching
@@ -1601,10 +2101,42 @@
         }
         lineNumbersEl.innerHTML = '';
         lineNumbersEl.appendChild(fragment);
+        updateCodeHighlight();
+      }
+
+      function updateCodeHighlight() {
+        const source = editorEl.value || '';
+        const result = runPunjabiLexer(source);
+        const byLine = new Map();
+        result.tokens.forEach(token => {
+          if (!byLine.has(token.line)) byLine.set(token.line, []);
+          byLine.get(token.line).push(token);
+        });
+        const typeClass = { KEYWORD: 'hl-keyword', IDENTIFIER: 'hl-identifier', NUMBER: 'hl-number', STRING: 'hl-string', CHAR: 'hl-char', OPERATOR: 'hl-operator', DELIMITER: 'hl-delimiter', TERMINATOR: 'hl-terminator' };
+        codeHighlightEl.innerHTML = result.lines.map((line, index) => {
+          const tokens = byLine.get(index + 1) || [];
+          let cursor = 0;
+          let html = '';
+          tokens.forEach(token => {
+            const start = Math.max(0, token.column - 1);
+            if (start > cursor) html += escapeHtml(line.slice(cursor, start));
+            html += `<span class="${typeClass[token.type] || ''}">${escapeHtml(token.lexeme)}</span>`;
+            cursor = start + token.lexeme.length;
+          });
+          const rest = line.slice(cursor);
+          html += rest.trimStart().startsWith('#') ? `<span class="hl-comment">${escapeHtml(rest)}</span>` : escapeHtml(rest);
+          return html || ' ';
+        }).join('\n');
+        codeHighlightEl.scrollTop = editorEl.scrollTop;
+        codeHighlightEl.scrollLeft = editorEl.scrollLeft;
       }
 
       editorEl.addEventListener('input', updateLineNumbers);
-      editorEl.addEventListener('scroll', () => { lineNumbersEl.scrollTop = editorEl.scrollTop; });
+      editorEl.addEventListener('scroll', () => {
+        lineNumbersEl.scrollTop = editorEl.scrollTop;
+        codeHighlightEl.scrollTop = editorEl.scrollTop;
+        codeHighlightEl.scrollLeft = editorEl.scrollLeft;
+      });
       editorEl.addEventListener('keydown', (e) => {
         if (e.key === 'Tab') {
           e.preventDefault();
@@ -1654,6 +2186,14 @@
       // =========================================================================
       // Phase 1 Rendering
       // =========================================================================
+      function renderLexicalSummary(res) {
+        const s = res.summary;
+        const status = s.errors ? 'Needs attention' : (s.warnings ? 'Valid with warnings' : 'Lexically clean');
+        const statusClass = s.errors || s.warnings ? 'warn' : 'ok';
+        const stat = (label, value) => `<div class="summary-stat"><span class="summary-stat-label">${label}</span><span class="summary-stat-value">${value}</span></div>`;
+        lexicalSummaryContentEl.innerHTML = `<div class="summary-hero"><div><h2>Lexical Analysis Summary</h2><p>Complete tokenization overview for the current PunjabiLang source.</p></div><span class="summary-status ${statusClass}">${status}</span></div><div class="summary-stat-grid">${stat('Total tokens', s.total)}${stat('Keywords', s.keywords)}${stat('Identifiers', s.identifiers)}${stat('Operators', s.operators)}${stat('Constants', s.constants)}${stat('Delimiters', s.delimiters)}${stat('Terminators', s.terminators)}${stat('Diagnostics', `${s.errors} / ${s.warnings}`)}</div><div class="summary-columns"><section class="summary-section"><h3>Token composition</h3><ul><li><span>Numbers</span><strong>${s.numbers}</strong></li><li><span>Strings</span><strong>${s.strings}</strong></li><li><span>Characters</span><strong>${s.chars}</strong></li><li><span>Booleans</span><strong>${s.booleans}</strong></li></ul></section><section class="summary-section"><h3>Analyzer result</h3><ul><li><span>Source lines</span><strong>${res.lines.length}</strong></li><li><span>Declared symbols</span><strong>${res.symbolTable.length}</strong></li><li><span>Errors</span><strong>${s.errors}</strong></li><li><span>Warnings</span><strong>${s.warnings}</strong></li></ul></section></div>`;
+      }
+
       function renderTokenizer(tokens, errorCount) {
         if (tokens.length === 0) {
           tokenizerContentEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Empty</div><div class="empty-state-text">No tokens found in editor.</div></div>`;
@@ -1705,6 +2245,7 @@
         if (nonEmptyLines.length > 0) {
           const first = nonEmptyLines[0];
           lexDfaContentEl.innerHTML = renderLinewiseDFA(first.text, res.tokensByLine.get(first.lineNum) || []);
+          resetDfaSimulation();
         }
       }
 
@@ -1713,6 +2254,18 @@
         const ln = parseInt(dfaLineSelectEl.value, 10);
         const text = lastLexResult.lines[ln - 1] || '';
         lexDfaContentEl.innerHTML = renderLinewiseDFA(text, lastLexResult.tokensByLine.get(ln) || []);
+        resetDfaSimulation();
+      });
+
+      lexDfaContentEl.addEventListener('click', (event) => {
+        const actionButton = event.target.closest('[data-dfa-action]');
+        if (!actionButton) return;
+        const action = actionButton.getAttribute('data-dfa-action');
+        if (action === 'reset') resetDfaSimulation();
+        else if (action === 'step') {
+          if (dfaTimer) { clearInterval(dfaTimer); dfaTimer = null; }
+          updateDfaSimulation(dfaStepIndex + 1);
+        } else if (action === 'play') startDfaSimulation(lexDfaContentEl.querySelector('.dfa-simulation'));
       });
 
       function renderKeywordsReference() {
@@ -1830,7 +2383,20 @@
         });
       }
 
-      function renderSemanticResults(sem) {
+      function buildAnnotatedSemanticTree(node, sem) {
+        if (!node) return null;
+        const raw = String(node.label ?? node.name ?? 'node');
+        const symbol = sem.symbolTable.find((item) => raw === item.name || raw.includes(` ${item.name}`) || raw.includes(`(${item.name}`));
+        let annotation = '';
+        if (symbol) annotation = ` : ${symbol.type} [${symbol.scope}]`;
+        else if (/^(NUMBER|STRING|CHAR|BOOLEAN|Literal)$/i.test(raw)) annotation = ' : literal';
+        return {
+          label: raw + annotation,
+          children: (node.children || []).map((child) => buildAnnotatedSemanticTree(child, sem)).filter(Boolean)
+        };
+      }
+
+      function renderSemanticResults(sem, synRes, ast) {
         countSemSymbolsEl.textContent = String(sem.symbolTable.length);
         countSemErrorsEl.textContent = String(sem.errors.length);
         countSemErrorsEl.classList.toggle('has-errors', sem.summary.errors > 0);
@@ -1872,6 +2438,16 @@
         semSddEl.innerHTML = `
           <table class="data-table" style="margin-bottom:14px;"><thead><tr><th>Semantic Check</th><th>Status</th><th>Details</th></tr></thead><tbody>${checkRows}</tbody></table>
           <table class="data-table"><thead><tr><th>Line</th><th>Production</th><th>SDD Action</th></tr></thead><tbody>${sddRows}</tbody></table>`;
+
+        if (synRes && synRes.tree) {
+          semParseTreeEl.innerHTML = renderParseTreeSvg(synRes.tree, 'Concrete Parse Tree');
+          const visualAst = ast ? astToVisualTree(ast) : synRes.tree;
+          const annotated = buildAnnotatedSemanticTree(visualAst, sem);
+          semAnnotatedTreeEl.innerHTML = renderParseTreeSvg(annotated, 'Annotated Parse Tree');
+        } else {
+          semParseTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before opening the semantic tree.</div></div>`;
+          semAnnotatedTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before semantic annotation.</div></div>`;
+        }
       }
 
       // =========================================================================
@@ -1884,7 +2460,9 @@
         countErrorsEl.textContent = String(res.errors.length);
         countErrorsEl.classList.toggle('has-errors', res.errors.length > 0);
         countSymbolsEl.textContent = String(res.symbolTable.length);
+        document.getElementById('count-summary').textContent = String(res.tokens.length);
 
+        renderLexicalSummary(res);
         renderTokenizer(res.tokens, res.errors.length);
         renderErrors(res.errors);
         renderSymbolTable(res.symbolTable);
@@ -1909,23 +2487,29 @@
       });
 
       runSemanticBtn.addEventListener('click', () => {
-        const lexRes = runPunjabiLexer(editorEl.value);
-        lastLexResult = lexRes;
-        if (lexRes.summary.errors > 0 || lexRes.tokens.length === 0) {
-          semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Fix lexical errors before running Semantic Analysis.</span></div>`;
+        try {
+          const lexRes = runPunjabiLexer(editorEl.value);
+          lastLexResult = lexRes;
+          if (lexRes.summary.errors > 0 || lexRes.tokens.length === 0) {
+            semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Fix lexical errors before running Semantic Analysis.</span></div>`;
+            activateSemTab(0);
+            return;
+          }
+          const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
+          if (!synRes.accepted) {
+            semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Syntax error: ${escapeHtml(synRes.errorMsg || 'Parse failed')}. Fix syntax before running Semantic Analysis.</span></div>`;
+            activateSemTab(0);
+            return;
+          }
+          const ast = buildAST(lexRes.tokens, lexRes.lines);
+          const sem = runSemanticAnalyzer(ast);
+          renderSemanticResults(sem, synRes, ast);
+          activateSemTab(sem.summary.errors > 0 ? 1 : 0);
+        } catch (error) {
+          console.error('Semantic Analysis failed:', error);
+          semStatusBannerEl.innerHTML = `<div class="status-banner" style="border-left-color:#f14c4c;background:#351f22;"><span class="severity-tag">RUNTIME ERROR</span><span>Semantic Analysis could not complete: ${escapeHtml(error?.message || String(error))}</span></div>`;
           activateSemTab(0);
-          return;
         }
-        const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
-        if (!synRes.accepted) {
-          semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Syntax error: ${escapeHtml(synRes.errorMsg || 'Parse failed')}. Fix syntax before running Semantic Analysis.</span></div>`;
-          activateSemTab(0);
-          return;
-        }
-        const ast = buildAST(lexRes.tokens, lexRes.lines);
-        const sem = runSemanticAnalyzer(ast);
-        renderSemanticResults(sem);
-        activateSemTab(sem.summary.errors > 0 ? 1 : 0);
       });
 
       resetBtn.addEventListener('click', () => {
@@ -1941,6 +2525,12 @@
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
       const themeIconEl = document.getElementById('theme-icon');
       const themeLabelEl = document.getElementById('theme-label');
+
+      // Start in the VS Code-style dark workbench; the existing toggle still
+      // allows users to switch to the light palette when needed.
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeIconEl.textContent = '☀';
+      themeLabelEl.textContent = 'Light Mode';
 
       themeToggleBtn.addEventListener('click', () => {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
