@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PunjabiLang Compiler Automated Test Suite</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #0f172a; color: #f8fafc; }
+    .pass { color: #34d399; }
+    .fail { color: #f87171; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+    th, td { border: 1px solid #334155; padding: 6px 10px; text-align: left; }
+    th { background: #1e293b; }
+    pre { background: #1e293b; padding: 12px; border-radius: 6px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>PunjabiLang Compiler Test Suite</h1>
+  <div id="summary">Running tests...</div>
+  <div id="details"></div>
+
+  <script src="src/lexer.js"></script>
+  <script src="src/parser.js"></script>
+  <script src="src/semantic.js"></script>
+  <script src="src/examples.js"></script>
+  <script>
+    (function () {
+      const { runPunjabiLexer } = window.PunjabiLexer;
+      const {
+        LL1_GRAMMAR, LR_GRAMMAR, computeFirstAndFollow, buildLL1Table, buildLRTable,
+        mapTokensForParser, runRecursiveDescent, runLL1Parser, runLRParser, buildAST
+      } = window.PunjabiParser;
+      const { runSemanticAnalyzer } = window.PunjabiSemantic;
+      const { EXAMPLES } = window.PunjabiExamples;
+
+      const results = [];
+      function test(name, fn) {
+        try {
+          fn();
+          results.push({ name, passed: true, error: null });
+        } catch (err) {
+          results.push({ name, passed: false, error: err.message || String(err) });
+        }
+      }
+      function assert(cond, msg) {
+        if (!cond) throw new Error(msg || 'Assertion failed');
+      }
+
+      // 1. Lexical Tests
+      test('Lexical: empty input produces 0 tokens and 0 errors', () => {
+        const res = runPunjabiLexer('');
+        assert(res.tokens.length === 0, 'Expected 0 tokens');
+        assert(res.summary.total === 0, 'Expected summary.total === 0');
+      });
+
+      test('Lexical: detects invalid character and unterminated string', () => {
+        const res = runPunjabiLexer('ank x = 5 @ mukya\nlikhat s = "abc');
+        assert(res.summary.errors === 2, `Expected 2 errors, got ${res.summary.errors}`);
+      });
+
+      test('Lexical: dynamic token summary counts match actual tokens', () => {
+        const res = runPunjabiLexer('shuru\nank x = 10 + 20 mukya\nkhatam');
+        assert(res.summary.keywords === 3, `Expected 3 keywords, got ${res.summary.keywords}`);
+        assert(res.summary.identifiers === 1, `Expected 1 identifier, got ${res.summary.identifiers}`);
+        assert(res.summary.numbers === 2, `Expected 2 numbers, got ${res.summary.numbers}`);
+        assert(res.summary.operators === 2, `Expected 2 operators, got ${res.summary.operators}`);
+        assert(res.summary.terminators === 1, `Expected 1 terminator, got ${res.summary.terminators}`);
+      });
+
+      // 2. Syntax Tests
+      test('Syntax: LL(1) Grammar has 0 table conflicts', () => {
+        const ff = computeFirstAndFollow(LL1_GRAMMAR);
+        const { conflicts } = buildLL1Table(LL1_GRAMMAR, ff);
+        assert(conflicts.length === 0, `LL(1) conflicts: ${conflicts.join('; ')}`);
+      });
+
+      test('Syntax: SLR(1) Grammar has 0 table conflicts', () => {
+        const ff = computeFirstAndFollow(LR_GRAMMAR);
+        const lrData = buildLRTable('slr1', LR_GRAMMAR, ff);
+        assert(lrData.conflicts.length === 0, `SLR(1) conflicts: ${lrData.conflicts.join('; ')}`);
+      });
+
+      test('Syntax: rejects invalid syntax (missing mukya)', () => {
+        const lex = runPunjabiLexer('shuru\nank x = 10\nkhatam');
+        const syn = runLL1Parser(mapTokensForParser(lex.tokens));
+        assert(!syn.accepted, 'Expected syntax rejection');
+      });
+
+      // 3. Semantic Tests
+      test('Semantic: detects undeclared variable', () => {
+        const lex = runPunjabiLexer('shuru\ny = 10 mukya\nkhatam');
+        const ast = buildAST(lex.tokens, lex.lines);
+        const sem = runSemanticAnalyzer(ast);
+        assert(!sem.passed, 'Expected semantic failure');
+        assert(sem.errors.some(e => e.errorType === 'Undeclared Variable'), 'Expected Undeclared Variable error');
+      });
+
+      test('Semantic: detects duplicate declaration in same scope', () => {
+        const lex = runPunjabiLexer('shuru\nank x = 1 mukya\nank x = 2 mukya\nkhatam');
+        const ast = buildAST(lex.tokens, lex.lines);
+        const sem = runSemanticAnalyzer(ast);
+        assert(!sem.passed, 'Expected semantic failure');
+        assert(sem.errors.some(e => e.errorType === 'Duplicate Declaration'), 'Expected Duplicate Declaration error');
+      });
+
+      test('Semantic: detects type mismatch (likhat assigned to ank)', () => {
+        const lex = runPunjabiLexer('shuru\nank x = "hello" mukya\nkhatam');
+        const ast = buildAST(lex.tokens, lex.lines);
+        const sem = runSemanticAnalyzer(ast);
+        assert(!sem.passed, 'Expected semantic failure');
+        assert(sem.errors.some(e => e.errorType.includes('Type Mismatch')), 'Expected Type Mismatch error');
+      });
+
+      test('Semantic: detects array index out of bounds and non-int index', () => {
+        const lex = runPunjabiLexer('shuru\nank a[3] mukya\na[5] = 10 mukya\na["x"] = 1 mukya\nkhatam');
+        const ast = buildAST(lex.tokens, lex.lines);
+        const sem = runSemanticAnalyzer(ast);
+        assert(!sem.passed, 'Expected semantic failure');
+        assert(sem.errors.some(e => e.errorType === 'Array Index Out of Bounds'), 'Expected Array Index Out of Bounds');
+        assert(sem.errors.some(e => e.errorType === 'Type Mismatch (Array Index)'), 'Expected Type Mismatch (Array Index)');
+      });
+
+      // 4. Regression Suite: All 22 Examples (3-Phase Compiler)
+      const exampleReport = [];
+      assert(EXAMPLES.length >= 20, `Expected >= 20 examples, found ${EXAMPLES.length}`);
+
+      EXAMPLES.forEach((ex) => {
+        const row = { id: ex.id, title: ex.title, concepts: ex.concepts.join(', '), status: 'FAIL', detail: '' };
+        test(`Example [${ex.id}]: passes Lexer -> LL(1) -> SLR(1) -> Semantic`, () => {
+          const lex = runPunjabiLexer(ex.code);
+          assert(lex.summary.errors === 0, `Lexical errors: ${lex.errors.map(e => e.message).join('; ')}`);
+          const mapped = mapTokensForParser(lex.tokens);
+          const rd = runRecursiveDescent(mapped);
+          assert(rd.accepted, `Recursive Descent failed: ${rd.errorMsg}`);
+          const ll1 = runLL1Parser(mapped);
+          assert(ll1.accepted, `LL(1) failed: ${ll1.errorMsg}`);
+          const slr = runLRParser('slr1', mapped);
+          assert(slr.accepted, `SLR(1) failed: ${slr.errorMsg}`);
+          const ast = buildAST(lex.tokens, lex.lines);
+          const sem = runSemanticAnalyzer(ast);
+          assert(sem.passed, `Semantic errors: ${sem.errors.map(e => e.message).join('; ')}`);
+          row.status = 'PASS';
+          row.detail = `Tokens=${lex.tokens.length}, Symbols=${sem.symbolTable.length}`;
+        });
+        exampleReport.push(row);
+      });
+
+      const passedCount = results.filter(r => r.passed).length;
+      const failedCount = results.length - passedCount;
+      document.getElementById('summary').innerHTML = `
+        <h2 class="${failedCount === 0 ? 'pass' : 'fail'}">
+          Total: ${results.length} | Passed: ${passedCount} | Failed: ${failedCount}
+        </h2>
+      `;
+
+      const testRows = results.map(r => `
+        <tr>
+          <td>${r.name}</td>
+          <td class="${r.passed ? 'pass' : 'fail'}">${r.passed ? 'PASS' : 'FAIL'}</td>
+          <td>${r.error || ''}</td>
+        </tr>
+      `).join('');
+
+      const exRows = exampleReport.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.title}</td>
+          <td>${r.concepts}</td>
+          <td class="${r.status === 'PASS' ? 'pass' : 'fail'}">${r.status}</td>
+          <td>${r.detail}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('details').innerHTML = `
+        <h3>Unit, Integration &amp; Regression Tests</h3>
+        <table><thead><tr><th>Test Case</th><th>Status</th><th>Error</th></tr></thead><tbody>${testRows}</tbody></table>
+        <h3>22 PunjabiLang Examples Validation</h3>
+        <table><thead><tr><th>#</th><th>Example</th><th>Concepts</th><th>Status</th><th>Metrics</th></tr></thead><tbody>${exRows}</tbody></table>
+      `;
+
+      window.__TEST_REPORT__ = { total: results.length, passed: passedCount, failed: failedCount, results, exampleReport };
+    })();
+  </script>
+</body>
+</html>

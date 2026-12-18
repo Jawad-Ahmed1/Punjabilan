@@ -955,14 +955,11 @@
           </span>
           <span class="nav-label">Syntax Analyzer</span>
         </li>
-        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Semantic Analyzer">
+        <li id="nav-semantic" class="nav-item" tabindex="0" title="Semantic Analyzer">
           <span class="nav-step" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8L11 6.2"/></svg>
           </span>
           <span class="nav-label">Semantic Analyzer</span>
-          <span class="nav-lock" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
-          </span>
         </li>
         <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Intermediate Code">
           <span class="nav-step" aria-hidden="true">
@@ -994,7 +991,7 @@
       </ul>
 
       <div class="sidebar-footer">
-        Teaching Edition &bull; Phases 1–2 Active
+        Teaching Edition &bull; Phases 1–3 Active
       </div>
     </aside>
 
@@ -1036,6 +1033,9 @@
               </button>
               <button id="run-parser-btn" class="btn btn-primary" type="button" style="display: none;">
                 <span aria-hidden="true">▶</span> Run Parser
+              </button>
+              <button id="run-semantic-btn" class="btn btn-primary" type="button" style="display: none;">
+                <span aria-hidden="true">▶</span> Run Semantic
               </button>
               <button id="reset-btn" class="btn btn-muted" type="button">
                 <span aria-hidden="true">⟳</span> Reset
@@ -1215,1195 +1215,74 @@
             </div>
           </div>
         </section>
+
+        <!-- Phase 3: Semantic Analyzer Tabs Panel -->
+        <section id="semantic-tabs-panel" class="tabs-panel" aria-label="Semantic Analyzer Output">
+          <div class="tab-bar" role="tablist" aria-label="Semantic Analysis Views">
+            <button id="semtab-btn-symbols" class="tab-btn" role="tab" aria-selected="true" aria-controls="semtab-pane-symbols" type="button">
+              Symbol Table <span id="count-sem-symbols" class="tab-count">0</span>
+            </button>
+            <button id="semtab-btn-errors" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-errors" type="button">
+              Semantic Errors <span id="count-sem-errors" class="tab-count">0</span>
+            </button>
+            <button id="semtab-btn-sdd" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-sdd" type="button">
+              Checks &amp; SDD
+            </button>
+          </div>
+
+          <div class="tab-content-area">
+            <div id="semtab-pane-symbols" class="tab-pane active" role="tabpanel" aria-labelledby="semtab-btn-symbols">
+              <div id="sem-status-banner"></div>
+              <div id="sem-symbols-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Symbol Table</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to generate the scoped symbol table</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="semtab-pane-errors" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-errors">
+              <div id="sem-errors-content" class="error-list">
+                <div class="empty-state">
+                  <div class="empty-state-tag">Diagnostics</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to check declarations and types</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="semtab-pane-sdd" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-sdd">
+              <div id="sem-sdd-content" class="table-scroll">
+                <div class="empty-state">
+                  <div class="empty-state-tag">SDD</div>
+                  <div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to inspect semantic checks, SDD rules &amp; activation records</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
+
+  <script src="src/lexer.js"></script>
+  <script src="src/parser.js"></script>
+  <script src="src/semantic.js"></script>
+  <script src="src/visualizations.js"></script>
+  <script src="src/examples.js"></script>
 
   <script>
     (function () {
       'use strict';
 
-      // =========================================================================
-      // Sample Programs
-      // =========================================================================
-      const SAMPLES = {
-        basic: [
-          'shuru                                   # int main() {',
-          '',
-          'ank x = 10 mukya                        #     int x = 10;',
-          'ank y = 20 mukya                        #     int y = 20;',
-          'dasham result = 0.0 mukya               #     float result = 0.0;',
-          '',
-          'je (x > y):                             #     if (x > y) {',
-          '    chhapo "x vadha hai" mukya          #         printf("x vadha hai\\n");',
-          'nahin_ta:                               #     } else {',
-          '    chhapo "y vadha hai" mukya          #         printf("y vadha hai\\n");',
-          '',
-          'jadon_tak (x != 0):                     #     while (x != 0) {',
-          '    x = x - 1 mukya                     #         x = x - 1;',
-          '',
-          'kamm jodo(ank a, ank b):                # int jodo(int a, int b) {',
-          '    vapasi a + b mukya                  #     return a + b;',
-          '',
-          'khatam                                  # }'
-        ].join('\n'),
-        arithmetic: [
-          'shuru                                   # int main() {',
-          'ank x = 10 + 20 * 2 mukya               #     int x = 10 + 20 * 2;',
-          'dasham y = (x - 5) / 3 mukya            #     float y = (x - 5) / 3.0;',
-          'chhapo y mukya                          #     printf("%f\\n", y);',
-          'khatam                                  # }'
-        ].join('\n'),
-        multi: [
-          'shuru                                   # int main() {',
-          'ank a = 5 mukya                         #     int a = 5;',
-          'ank b = a + 3 * 4 mukya                 #     int b = a + 3 * 4;',
-          'b = b - 1 mukya                         #     b = b - 1;',
-          'chhapo b mukya                          #     printf("%d\\n", b);',
-          'khatam                                  # }'
-        ].join('\n'),
-        simple_expr: 'ank result = (10 + 20) * 3 mukya       # int result = (10 + 20) * 3;'
-      };
-
-      const RESERVED_WORDS = new Set([
-        'je', 'nahin_ta_je', 'nahin_ta', 'chuno', 'surat', 'hor',
-        'jadon_tak', 'har', 'vich', 'ton', 'tak', 'karo', 'roko',
-        'agla', 'kamm', 'vapasi', 'chhapo', 'pucho', 'sach', 'jhooth',
-        'ate', 'jan', 'na', 'ank', 'dasham', 'likhat', 'akhar',
-        'sach_jhooth', 'chal', 'shuru', 'khatam', 'mukya'
-      ]);
-
-      const DATA_TYPES = new Set(['ank', 'dasham', 'likhat', 'akhar', 'sach_jhooth']);
-      const MULTI_CHAR_OPERATORS = ['>=', '<=', '==', '!='];
-      const SINGLE_CHAR_OPERATORS = new Set(['+', '-', '*', '/', '%', '>', '<', '=']);
-      const DELIMITERS = new Set(['(', ')', '[', ']', '{', '}', ',', ':', '"', "'"]);
-      const NO_TERMINATOR_KEYWORDS = new Set([
-        'shuru', 'khatam', 'je', 'nahin_ta_je', 'nahin_ta',
-        'chuno', 'surat', 'hor', 'jadon_tak', 'har', 'kamm'
-      ]);
-
-      const KEYWORD_DOCS = [
-        { kw: 'shuru', cat: 'Program', meaning: 'Start of program', example: 'shuru' },
-        { kw: 'khatam', cat: 'Program', meaning: 'End of program', example: 'khatam' },
-        { kw: 'mukya', cat: 'Terminator', meaning: 'End of statement (semicolon)', example: 'chal ank x = 10 mukya' },
-        { kw: 'chal', cat: 'Modifier', meaning: 'Mutable variable (C: auto / non-const)', example: 'chal ank x = 10 mukya' },
-        { kw: 'ank', cat: 'Data Type', meaning: 'Integer number (C: int)', example: 'ank x = 10 mukya' },
-        { kw: 'dasham', cat: 'Data Type', meaning: 'Decimal / float number (C: float)', example: 'dasham r = 0.0 mukya' },
-        { kw: 'likhat', cat: 'Data Type', meaning: 'Text / string (C: char*)', example: 'likhat s = "hi" mukya' },
-        { kw: 'akhar', cat: 'Data Type', meaning: 'Single character (C: char)', example: "akhar c = 'a' mukya" },
-        { kw: 'sach_jhooth', cat: 'Data Type', meaning: 'Boolean (C: bool)', example: 'sach_jhooth ok = sach mukya' },
-        { kw: 'sach', cat: 'Literal', meaning: 'Boolean true', example: 'ok = sach mukya' },
-        { kw: 'jhooth', cat: 'Literal', meaning: 'Boolean false', example: 'ok = jhooth mukya' },
-        { kw: 'je', cat: 'Control Flow', meaning: 'if condition', example: 'je (x > y):' },
-        { kw: 'nahin_ta_je', cat: 'Control Flow', meaning: 'else if condition', example: 'nahin_ta_je (x == y):' },
-        { kw: 'nahin_ta', cat: 'Control Flow', meaning: 'else branch', example: 'nahin_ta:' },
-        { kw: 'chuno', cat: 'Control Flow', meaning: 'switch statement', example: 'chuno (choice):' },
-        { kw: 'surat', cat: 'Control Flow', meaning: 'switch case branch', example: 'surat 1:' },
-        { kw: 'hor', cat: 'Control Flow', meaning: 'switch default branch', example: 'hor:' },
-        { kw: 'jadon_tak', cat: 'Loop', meaning: 'while loop', example: 'jadon_tak (x != 0):' },
-        { kw: 'har', cat: 'Loop', meaning: 'for-each / for loop', example: 'har i vich 1 ton 10:' },
-        { kw: 'vich', cat: 'Loop', meaning: 'in (iteration target)', example: 'har i vich list:' },
-        { kw: 'ton', cat: 'Loop', meaning: 'from (range start)', example: '1 ton 10' },
-        { kw: 'tak', cat: 'Loop', meaning: 'to / until (range end)', example: '1 tak 10' },
-        { kw: 'karo', cat: 'Loop', meaning: 'do (do-while block)', example: 'karo:' },
-        { kw: 'roko', cat: 'Loop', meaning: 'break out of loop', example: 'roko mukya' },
-        { kw: 'agla', cat: 'Loop', meaning: 'continue to next iteration', example: 'agla mukya' },
-        { kw: 'kamm', cat: 'Function', meaning: 'Define a function', example: 'kamm jodo(ank a, ank b):' },
-        { kw: 'vapasi', cat: 'Function', meaning: 'return value from function', example: 'vapasi a + b mukya' },
-        { kw: 'chhapo', cat: 'I/O', meaning: 'print output', example: 'chhapo "hello" mukya' },
-        { kw: 'pucho', cat: 'I/O', meaning: 'read user input', example: 'pucho x mukya' },
-        { kw: 'ate', cat: 'Logic', meaning: 'Logical AND', example: 'je (a > 0 ate b > 0):' },
-        { kw: 'jan', cat: 'Logic', meaning: 'Logical OR', example: 'je (a == 0 jan b == 0):' },
-        { kw: 'na', cat: 'Logic', meaning: 'Logical NOT', example: 'je (na ok):' }
-      ];
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function levenshtein(a, b) {
-        const m = a.length, n = b.length;
-        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-        for (let i = 0; i <= m; i++) dp[i][0] = i;
-        for (let j = 0; j <= n; j++) dp[0][j] = j;
-        for (let i = 1; i <= m; i++) {
-          for (let j = 1; j <= n; j++) {
-            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-            dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-          }
-        }
-        return dp[m][n];
-      }
-
-      function findClosestKeyword(word) {
-        let bestWord = null, bestDist = Infinity;
-        for (const kw of RESERVED_WORDS) {
-          const dist = levenshtein(word, kw);
-          const maxAllowed = kw.length <= 4 ? 1 : 2;
-          if (dist <= maxAllowed && dist < bestDist) {
-            bestDist = dist;
-            bestWord = kw;
-          }
-        }
-        return bestWord;
-      }
-
-      // =========================================================================
-      // Phase 1: Lexical Analyzer
-      // =========================================================================
-      function runPunjabiLexer(source) {
-        const tokens = [];
-        const errors = [];
-        const lines = source.split(/\r?\n/);
-
-        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-          const lineNum = lineIdx + 1;
-          const line = lines[lineIdx];
-          let col = 0;
-
-          while (col < line.length) {
-            const ch = line[col];
-            if (ch === ' ' || ch === '\t') { col++; continue; }
-            if (ch === '#') break; // Skip single-line comment
-            const startCol = col + 1;
-
-            if (ch === '"') {
-              let endCol = col + 1, closed = false;
-              while (endCol < line.length) {
-                if (line[endCol] === '\\' && endCol + 1 < line.length) { endCol += 2; continue; }
-                if (line[endCol] === '"') { closed = true; endCol++; break; }
-                endCol++;
-              }
-              const lexeme = line.slice(col, endCol);
-              if (!closed) {
-                errors.push({
-                  severity: 'error',
-                  message: `Unterminated string literal: ${lexeme}`,
-                  line: lineNum,
-                  column: startCol,
-                  fix: 'Add a closing double quote (") at the end of the string literal.'
-                });
-              } else {
-                tokens.push({ lexeme, type: 'STRING', line: lineNum, column: startCol });
-              }
-              col = endCol;
-              continue;
-            }
-
-            const twoChar = line.slice(col, col + 2);
-            if (MULTI_CHAR_OPERATORS.includes(twoChar)) {
-              tokens.push({ lexeme: twoChar, type: 'OPERATOR', line: lineNum, column: startCol });
-              col += 2;
-              continue;
-            }
-
-            if (SINGLE_CHAR_OPERATORS.has(ch)) {
-              tokens.push({ lexeme: ch, type: 'OPERATOR', line: lineNum, column: startCol });
-              col++;
-              continue;
-            }
-
-            if (DELIMITERS.has(ch)) {
-              tokens.push({ lexeme: ch, type: 'DELIMITER', line: lineNum, column: startCol });
-              col++;
-              continue;
-            }
-
-            if (/[0-9]/.test(ch)) {
-              let endCol = col, hasDot = false;
-              while (endCol < line.length) {
-                const c = line[endCol];
-                if (/[0-9]/.test(c)) endCol++;
-                else if (c === '.' && !hasDot && endCol + 1 < line.length && /[0-9]/.test(line[endCol + 1])) {
-                  hasDot = true; endCol++;
-                } else break;
-              }
-              if (endCol < line.length && /[a-zA-Z_]/.test(line[endCol])) {
-                while (endCol < line.length && /[a-zA-Z0-9_]/.test(line[endCol])) endCol++;
-                const badLexeme = line.slice(col, endCol);
-                errors.push({
-                  severity: 'error',
-                  message: `Invalid numeric/identifier token '${badLexeme}'`,
-                  line: lineNum,
-                  column: startCol,
-                  fix: 'Identifiers cannot start with a digit.'
-                });
-                col = endCol;
-                continue;
-              }
-              tokens.push({ lexeme: line.slice(col, endCol), type: 'NUMBER', line: lineNum, column: startCol });
-              col = endCol;
-              continue;
-            }
-
-            if (/[a-zA-Z_]/.test(ch)) {
-              let endCol = col + 1;
-              while (endCol < line.length && /[a-zA-Z0-9_]/.test(line[endCol])) endCol++;
-              const lexeme = line.slice(col, endCol);
-              let type = 'IDENTIFIER';
-              if (lexeme === 'mukya') type = 'TERMINATOR';
-              else if (RESERVED_WORDS.has(lexeme)) type = 'KEYWORD';
-              tokens.push({ lexeme, type, line: lineNum, column: startCol });
-              col = endCol;
-              continue;
-            }
-
-            errors.push({
-              severity: 'error',
-              message: `Invalid/unknown character '${ch}'`,
-              line: lineNum,
-              column: startCol,
-              fix: `Remove '${ch}' or replace it with a valid PunjabiLang operator or delimiter.`
-            });
-            col++;
-          }
-        }
-
-        const symbolTable = [];
-        const declaredNames = new Set();
-        let currentScope = 'global';
-        let kammIndent = null;
-
-        const tokensByLine = new Map();
-        for (const tok of tokens) {
-          if (!tokensByLine.has(tok.line)) tokensByLine.set(tok.line, []);
-          tokensByLine.get(tok.line).push(tok);
-        }
-
-        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-          const lineNum = lineIdx + 1;
-          const rawLine = lines[lineIdx];
-          const lineTokens = tokensByLine.get(lineNum) || [];
-          if (lineTokens.length === 0) continue;
-          const firstTok = lineTokens[0];
-          const indent = rawLine.search(/\S/);
-
-          if (currentScope === 'local' && kammIndent !== null && indent <= kammIndent && firstTok.lexeme !== 'kamm') {
-            currentScope = 'global';
-            kammIndent = null;
-          }
-
-          if (firstTok.lexeme === 'kamm' && lineTokens.length >= 2 && lineTokens[1].type === 'IDENTIFIER') {
-            const fnName = lineTokens[1].lexeme;
-            declaredNames.add(fnName);
-            symbolTable.push({ name: fnName, type: 'kamm', scope: 'global', lineDeclared: lineNum, value: 'function' });
-            currentScope = 'local';
-            kammIndent = indent;
-
-            let i = 2;
-            while (i < lineTokens.length && lineTokens[i].lexeme !== ')') {
-              const t = lineTokens[i];
-              if (t.type === 'KEYWORD' && DATA_TYPES.has(t.lexeme) && i + 1 < lineTokens.length && lineTokens[i + 1].type === 'IDENTIFIER') {
-                const paramName = lineTokens[i + 1].lexeme;
-                declaredNames.add(paramName);
-                symbolTable.push({ name: paramName, type: t.lexeme, scope: 'local', lineDeclared: lineNum, value: 'param' });
-                i += 2;
-              } else i++;
-            }
-            continue;
-          }
-
-          if (firstTok.lexeme === 'chal' || (firstTok.type === 'KEYWORD' && DATA_TYPES.has(firstTok.lexeme))) {
-            let varType = 'auto', nameIdx = 1;
-            if (DATA_TYPES.has(firstTok.lexeme)) {
-              varType = firstTok.lexeme;
-              nameIdx = 1;
-            } else if (lineTokens[1] && lineTokens[1].type === 'KEYWORD' && DATA_TYPES.has(lineTokens[1].lexeme)) {
-              varType = lineTokens[1].lexeme;
-              nameIdx = 2;
-            }
-            if (lineTokens[nameIdx] && lineTokens[nameIdx].type === 'IDENTIFIER') {
-              const varName = lineTokens[nameIdx].lexeme;
-              declaredNames.add(varName);
-              let valStr = '—';
-              const eqIdx = lineTokens.findIndex((t, idx) => idx > nameIdx && t.lexeme === '=');
-              if (eqIdx !== -1) {
-                const exprTokens = [];
-                for (let k = eqIdx + 1; k < lineTokens.length; k++) {
-                  if (lineTokens[k].type === 'TERMINATOR') break;
-                  exprTokens.push(lineTokens[k].lexeme);
-                }
-                if (exprTokens.length > 0) valStr = exprTokens.join(' ');
-              }
-              symbolTable.push({ name: varName, type: varType, scope: currentScope, lineDeclared: lineNum, value: valStr });
-            }
-          }
-        }
-
-        for (const [lineNum, lineTokens] of tokensByLine.entries()) {
-          const firstTok = lineTokens[0];
-          const lastTok = lineTokens[lineTokens.length - 1];
-          const isBlockHeader = NO_TERMINATOR_KEYWORDS.has(firstTok.lexeme) || lastTok.lexeme === ':';
-          const hasUnterminatedErrorOnLine = errors.some(e => e.line === lineNum && e.message.startsWith('Unterminated'));
-          if (!isBlockHeader && !hasUnterminatedErrorOnLine && lastTok.type !== 'TERMINATOR') {
-            errors.push({
-              severity: 'warning',
-              message: `Missing 'mukya' terminator at end of statement`,
-              line: lineNum,
-              column: lastTok.column + lastTok.lexeme.length,
-              fix: `Append 'mukya' to the end of line ${lineNum}.`
-            });
-          }
-
-          for (const tok of lineTokens) {
-            if (tok.type === 'IDENTIFIER' && !declaredNames.has(tok.lexeme)) {
-              const closest = findClosestKeyword(tok.lexeme);
-              if (closest) {
-                errors.push({
-                  severity: 'warning',
-                  message: `Unrecognized keyword '${tok.lexeme}'`,
-                  line: tok.line,
-                  column: tok.column,
-                  fix: `Did you mean '${closest}'?`
-                });
-              }
-            }
-          }
-        }
-
-        errors.sort((a, b) => (a.line - b.line) || (a.column - b.column));
-        return { tokens, errors, symbolTable, tokensByLine, lines };
-      }
-
-      // =========================================================================
-      // Phase 2: Grammars & Parser Engines
-      // =========================================================================
-      const EPS = 'ε';
-      const EOF = '$';
-
-      // Grammar 1: Top-Down LL(1) Grammar (left-factored, no left recursion)
-      const LL1_GRAMMAR = {
-        start: 'P',
-        nonTerminals: ['P', 'SL', 'S', 'T', 'PL', 'PL2', 'E', 'E2', 'M', 'M2', 'F', 'R'],
-        productions: [
-          { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
-          { lhs: 'P', rhs: ['S'] },
-          { lhs: 'SL', rhs: ['S', 'SL'] },
-          { lhs: 'SL', rhs: [EPS] },
-          { lhs: 'S', rhs: ['T', 'id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['je', '(', 'E', 'R', 'E', ')', ':'] },
-          { lhs: 'S', rhs: ['nahin_ta', ':'] },
-          { lhs: 'S', rhs: ['jadon_tak', '(', 'E', 'R', 'E', ')', ':'] },
-          { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
-          { lhs: 'T', rhs: ['ank'] },
-          { lhs: 'T', rhs: ['dasham'] },
-          { lhs: 'T', rhs: ['likhat'] },
-          { lhs: 'PL', rhs: ['T', 'id', 'PL2'] },
-          { lhs: 'PL', rhs: [EPS] },
-          { lhs: 'PL2', rhs: [',', 'T', 'id', 'PL2'] },
-          { lhs: 'PL2', rhs: [EPS] },
-          { lhs: 'E', rhs: ['M', 'E2'] },
-          { lhs: 'E2', rhs: ['+', 'M', 'E2'] },
-          { lhs: 'E2', rhs: ['-', 'M', 'E2'] },
-          { lhs: 'E2', rhs: [EPS] },
-          { lhs: 'M', rhs: ['F', 'M2'] },
-          { lhs: 'M2', rhs: ['*', 'F', 'M2'] },
-          { lhs: 'M2', rhs: ['/', 'F', 'M2'] },
-          { lhs: 'M2', rhs: [EPS] },
-          { lhs: 'F', rhs: ['(', 'E', ')'] },
-          { lhs: 'F', rhs: ['id'] },
-          { lhs: 'F', rhs: ['num'] },
-          { lhs: 'F', rhs: ['str'] },
-          { lhs: 'R', rhs: ['>'] },
-          { lhs: 'R', rhs: ['<'] },
-          { lhs: 'R', rhs: ['!='] },
-          { lhs: 'R', rhs: ['=='] }
-        ]
-      };
-
-      // Grammar 2: Bottom-Up LR Grammar (left-recursive, clean for LR(0)/SLR(1)/CLR(1)/LALR(1))
-      const LR_GRAMMAR = {
-        start: "P'",
-        nonTerminals: ["P'", 'P', 'SL', 'S', 'T', 'PL', 'E', 'M', 'F', 'R'],
-        productions: [
-          { lhs: "P'", rhs: ['P'] },
-          { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
-          { lhs: 'P', rhs: ['S'] },
-          { lhs: 'SL', rhs: ['SL', 'S'] },
-          { lhs: 'SL', rhs: ['S'] },
-          { lhs: 'S', rhs: ['T', 'id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
-          { lhs: 'S', rhs: ['je', '(', 'E', 'R', 'E', ')', ':'] },
-          { lhs: 'S', rhs: ['nahin_ta', ':'] },
-          { lhs: 'S', rhs: ['jadon_tak', '(', 'E', 'R', 'E', ')', ':'] },
-          { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
-          { lhs: 'T', rhs: ['ank'] },
-          { lhs: 'T', rhs: ['dasham'] },
-          { lhs: 'T', rhs: ['likhat'] },
-          { lhs: 'PL', rhs: ['PL', ',', 'T', 'id'] },
-          { lhs: 'PL', rhs: ['T', 'id'] },
-          { lhs: 'E', rhs: ['E', '+', 'M'] },
-          { lhs: 'E', rhs: ['E', '-', 'M'] },
-          { lhs: 'E', rhs: ['M'] },
-          { lhs: 'M', rhs: ['M', '*', 'F'] },
-          { lhs: 'M', rhs: ['M', '/', 'F'] },
-          { lhs: 'M', rhs: ['F'] },
-          { lhs: 'F', rhs: ['(', 'E', ')'] },
-          { lhs: 'F', rhs: ['id'] },
-          { lhs: 'F', rhs: ['num'] },
-          { lhs: 'F', rhs: ['str'] },
-          { lhs: 'R', rhs: ['>'] },
-          { lhs: 'R', rhs: ['<'] },
-          { lhs: 'R', rhs: ['!='] },
-          { lhs: 'R', rhs: ['=='] }
-        ]
-      };
-
-      function mapTokensForParser(tokens) {
-        return tokens.map((tok) => {
-          let terminal = tok.lexeme;
-          if (tok.type === 'IDENTIFIER') terminal = 'id';
-          else if (tok.type === 'NUMBER') terminal = 'num';
-          else if (tok.type === 'STRING') terminal = 'str';
-          return { terminal, lexeme: tok.lexeme, line: tok.line, column: tok.column };
-        });
-      }
-
-      // Compute FIRST and FOLLOW sets algorithmically
-      function computeFirstAndFollow(grammar) {
-        const ntSet = new Set(grammar.nonTerminals);
-        const first = {};
-        const follow = {};
-        const terminals = new Set();
-
-        for (const nt of ntSet) {
-          first[nt] = new Set();
-          follow[nt] = new Set();
-        }
-        follow[grammar.start].add(EOF);
-
-        for (const prod of grammar.productions) {
-          for (const sym of prod.rhs) {
-            if (sym !== EPS && !ntSet.has(sym)) {
-              terminals.add(sym);
-              first[sym] = new Set([sym]);
-            }
-          }
-        }
-
-        function firstOfSeq(seq) {
-          const out = new Set();
-          let allNullable = true;
-          for (const sym of seq) {
-            if (sym === EPS) continue;
-            const sFirst = first[sym] || new Set([sym]);
-            for (const x of sFirst) {
-              if (x !== EPS) out.add(x);
-            }
-            if (!sFirst.has(EPS)) {
-              allNullable = false;
-              break;
-            }
-          }
-          if (allNullable) out.add(EPS);
-          return out;
-        }
-
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const prod of grammar.productions) {
-            const seqFirst = firstOfSeq(prod.rhs);
-            for (const x of seqFirst) {
-              if (!first[prod.lhs].has(x)) {
-                first[prod.lhs].add(x);
-                changed = true;
-              }
-            }
-          }
-        }
-
-        changed = true;
-        while (changed) {
-          changed = false;
-          for (const prod of grammar.productions) {
-            for (let i = 0; i < prod.rhs.length; i++) {
-              const B = prod.rhs[i];
-              if (!ntSet.has(B)) continue;
-              const beta = prod.rhs.slice(i + 1);
-              const betaFirst = firstOfSeq(beta);
-              for (const x of betaFirst) {
-                if (x !== EPS && !follow[B].has(x)) {
-                  follow[B].add(x);
-                  changed = true;
-                }
-              }
-              if (beta.length === 0 || betaFirst.has(EPS)) {
-                for (const x of follow[prod.lhs]) {
-                  if (!follow[B].has(x)) {
-                    follow[B].add(x);
-                    changed = true;
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        return { first, follow, firstOfSeq, terminals: Array.from(terminals), ntSet };
-      }
-
-      // Build LL(1) Parsing Table
-      function buildLL1Table(grammar, ff) {
-        const table = {};
-        const conflicts = [];
-        for (const nt of grammar.nonTerminals) table[nt] = {};
-
-        grammar.productions.forEach((prod, pIdx) => {
-          const rhsFirst = ff.firstOfSeq(prod.rhs);
-          for (const t of rhsFirst) {
-            if (t !== EPS) {
-              if (table[prod.lhs][t] !== undefined) conflicts.push(`${prod.lhs}, ${t}`);
-              table[prod.lhs][t] = pIdx;
-            }
-          }
-          if (rhsFirst.has(EPS)) {
-            for (const f of ff.follow[prod.lhs]) {
-              if (table[prod.lhs][f] !== undefined) conflicts.push(`${prod.lhs}, ${f}`);
-              table[prod.lhs][f] = pIdx;
-            }
-          }
-        });
-        return { table, conflicts };
-      }
-
-      // Run Non-Recursive LL(1) Predictive Parser
-      function runLL1Parser(mappedTokens) {
-        const grammar = LL1_GRAMMAR;
-        const ff = computeFirstAndFollow(grammar);
-        const { table } = buildLL1Table(grammar, ff);
-
-        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
-        const stack = [EOF, grammar.start];
-        const steps = [];
-        let ip = 0;
-
-        // Build parse tree nodes alongside stack
-        const root = { label: grammar.start, children: [] };
-        const nodeStack = [{ label: EOF, children: [] }, root];
-
-        let accepted = false;
-        let errorMsg = null;
-        let guard = 0;
-
-        while (stack.length > 0 && guard++ < 600) {
-          const top = stack[stack.length - 1];
-          const topNode = nodeStack[nodeStack.length - 1];
-          const cur = input[ip];
-          const stackStr = stack.slice().reverse().join(' ');
-          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
-
-          if (top === EOF && cur.terminal === EOF) {
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Leftmost Derivation complete)' });
-            accepted = true;
-            break;
-          }
-
-          if (top === cur.terminal) {
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Match '${cur.lexeme}'` });
-            if (cur.lexeme !== cur.terminal) topNode.label = `${cur.terminal} (${cur.lexeme})`;
-            stack.pop();
-            nodeStack.pop();
-            ip++;
-          } else if (ff.ntSet.has(top)) {
-            const pIdx = table[top] ? table[top][cur.terminal] : undefined;
-            if (pIdx === undefined) {
-              errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at line ${cur.line || '?'} while expanding ${top}`;
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-              break;
-            }
-            const prod = grammar.productions[pIdx];
-            steps.push({
-              step: steps.length + 1,
-              stack: stackStr,
-              input: inputStr,
-              action: `Expand ${prod.lhs} -> ${prod.rhs.join(' ')}`
-            });
-            stack.pop();
-            nodeStack.pop();
-
-            if (prod.rhs[0] === EPS) {
-              topNode.children.push({ label: EPS, children: [] });
-            } else {
-              const childNodes = prod.rhs.map(sym => ({ label: sym, children: [] }));
-              topNode.children.push(...childNodes);
-              for (let k = prod.rhs.length - 1; k >= 0; k--) {
-                stack.push(prod.rhs[k]);
-                nodeStack.push(childNodes[k]);
-              }
-            }
-          } else {
-            errorMsg = `Syntax error: expected '${top}', found '${cur.lexeme}'`;
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-            break;
-          }
-        }
-
-        return {
-          grammar,
-          ff,
-          ll1Table: table,
-          steps,
-          tree: root,
-          accepted,
-          errorMsg,
-          modeLabel: 'Leftmost Derivation • Non-Recursive LL(1)'
-        };
-      }
-
-      // Run Recursive Descent Parser
-      function runRecursiveDescent(mappedTokens) {
-        const grammar = LL1_GRAMMAR;
-        const ff = computeFirstAndFollow(grammar);
-        const { table } = buildLL1Table(grammar, ff);
-
-        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
-        let ip = 0;
-        const steps = [];
-        const callEdges = [];
-        let accepted = true;
-        let errorMsg = null;
-
-        function peek() { return input[ip] || { terminal: EOF, lexeme: EOF }; }
-
-        function parseNT(nt, parentName) {
-          if (!accepted) return { label: nt, children: [] };
-          const cur = peek();
-          if (parentName) callEdges.push(`${parentName}->${nt}`);
-          const pIdx = table[nt] ? table[nt][cur.terminal] : undefined;
-          const restStr = input.slice(ip).map(x => x.terminal).join(' ');
-
-          if (pIdx === undefined) {
-            accepted = false;
-            errorMsg = `Recursive Descent failed in ${nt}() on '${cur.lexeme}' (${cur.terminal})`;
-            steps.push({ step: steps.length + 1, stack: `${nt}()`, input: restStr, action: `ERROR: ${errorMsg}` });
-            return { label: nt, children: [] };
-          }
-
-          const prod = grammar.productions[pIdx];
-          steps.push({
-            step: steps.length + 1,
-            stack: `${nt}()`,
-            input: restStr,
-            action: `${prod.lhs} -> ${prod.rhs.join(' ')}`
-          });
-
-          const node = { label: nt, children: [] };
-          if (prod.rhs[0] === EPS) {
-            node.children.push({ label: EPS, children: [] });
-            return node;
-          }
-
-          for (const sym of prod.rhs) {
-            if (!accepted) break;
-            if (ff.ntSet.has(sym)) {
-              node.children.push(parseNT(sym, nt));
-            } else {
-              const tok = peek();
-              if (tok.terminal === sym) {
-                steps.push({
-                  step: steps.length + 1,
-                  stack: `${nt}() match`,
-                  input: input.slice(ip).map(x => x.terminal).join(' '),
-                  action: `Consume '${tok.lexeme}'`
-                });
-                node.children.push({ label: tok.lexeme === sym ? sym : `${sym} (${tok.lexeme})`, children: [] });
-                ip++;
-              } else {
-                accepted = false;
-                errorMsg = `Expected '${sym}' in ${nt}(), found '${tok.lexeme}'`;
-                steps.push({ step: steps.length + 1, stack: `${nt}()`, input: input.slice(ip).map(x => x.terminal).join(' '), action: `ERROR: ${errorMsg}` });
-                break;
-              }
-            }
-          }
-          return node;
-        }
-
-        const tree = parseNT(grammar.start, null);
-        if (accepted && peek().terminal !== EOF) {
-          accepted = false;
-          errorMsg = `Trailing unparsed token '${peek().lexeme}'`;
-        } else if (accepted) {
-          steps.push({ step: steps.length + 1, stack: 'return', input: EOF, action: 'ACCEPT (Leftmost Derivation complete)' });
-        }
-
-        return {
-          grammar,
-          ff,
-          ll1Table: table,
-          steps,
-          tree,
-          accepted,
-          errorMsg,
-          callEdges: Array.from(new Set(callEdges)),
-          modeLabel: 'Leftmost Derivation • Recursive Descent'
-        };
-      }
-
-      // =========================================================================
-      // Bottom-Up: Operator Precedence (SR Parser)
-      // =========================================================================
-      const OP_GRAMMAR = {
-        start: 'E',
-        nonTerminals: ['E'],
-        productions: [
-          { lhs: 'E', rhs: ['E', '+', 'E'] },
-          { lhs: 'E', rhs: ['E', '-', 'E'] },
-          { lhs: 'E', rhs: ['E', '*', 'E'] },
-          { lhs: 'E', rhs: ['E', '/', 'E'] },
-          { lhs: 'E', rhs: ['(', 'E', ')'] },
-          { lhs: 'E', rhs: ['id'] }
-        ]
-      };
-
-      const OP_PREC_SYMBOLS = ['id', '+', '-', '*', '/', '(', ')', '$'];
-      const OP_PREC_TABLE = {
-        id:  { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
-        '+': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
-        '-': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
-        '*': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
-        '/': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
-        '(': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '=',  '$': '—' },
-        ')': { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
-        '$': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '—',  '$': 'ACC' }
-      };
-
-      function extractExpressionTokens(mappedTokens) {
-        // Find first expression after '=' or 'chhapo' or use entire arithmetic tokens
-        const opTerms = new Set(['id', 'num', '+', '-', '*', '/', '(', ')']);
-        const eqIdx = mappedTokens.findIndex(t => t.terminal === '=');
-        const startIdx = eqIdx !== -1 ? eqIdx + 1 : 0;
-        const expr = [];
-        for (let i = startIdx; i < mappedTokens.length; i++) {
-          const t = mappedTokens[i];
-          if (t.terminal === 'mukya' || t.terminal === 'khatam' || t.terminal === ':') break;
-          if (opTerms.has(t.terminal)) {
-            expr.push({
-              terminal: t.terminal === 'num' ? 'id' : t.terminal,
-              lexeme: t.lexeme
-            });
-          }
-        }
-        if (expr.length === 0) {
-          return [{ terminal: 'id', lexeme: 'x' }, { terminal: '+', lexeme: '+' }, { terminal: 'id', lexeme: '10' }];
-        }
-        return expr;
-      }
-
-      function runOperatorPrecedence(mappedTokens) {
-        const ff = computeFirstAndFollow(OP_GRAMMAR);
-        const expr = extractExpressionTokens(mappedTokens);
-        const input = [...expr, { terminal: '$', lexeme: '$' }];
-        const stack = [{ sym: '$', node: null }];
-        const steps = [];
-        let ip = 0;
-        let accepted = false;
-        let errorMsg = null;
-        let guard = 0;
-
-        function topTerminal() {
-          for (let i = stack.length - 1; i >= 0; i--) {
-            if (stack[i].sym !== 'E') return stack[i].sym;
-          }
-          return '$';
-        }
-
-        while (guard++ < 300) {
-          const a = topTerminal();
-          const b = input[ip].terminal;
-          const rel = OP_PREC_TABLE[a] ? OP_PREC_TABLE[a][b] : '—';
-          const stackStr = stack.map(s => s.sym).join(' ');
-          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
-
-          if (a === '$' && b === '$') {
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Rightmost Derivation in reverse)' });
-            accepted = true;
-            break;
-          }
-
-          if (rel === '<·' || rel === '=') {
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Shift '${input[ip].lexeme}' (${a} ${rel} ${b})` });
-            stack.push({ sym: b, node: { label: input[ip].lexeme === b ? b : `${b} (${input[ip].lexeme})`, children: [] } });
-            ip++;
-          } else if (rel === '·>') {
-            // Reduce handle
-            const topItem = stack[stack.length - 1];
-            if (topItem.sym === 'id') {
-              const popped = stack.pop();
-              stack.push({ sym: 'E', node: { label: 'E', children: [popped.node] } });
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> id (${a} ·> ${b})` });
-            } else if (topItem.sym === ')' && stack.length >= 4 && stack[stack.length - 2].sym === 'E' && stack[stack.length - 3].sym === '(') {
-              const rPar = stack.pop();
-              const eNode = stack.pop();
-              const lPar = stack.pop();
-              stack.push({ sym: 'E', node: { label: 'E', children: [lPar.node, eNode.node, rPar.node] } });
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> ( E ) (${a} ·> ${b})` });
-            } else if (
-              stack.length >= 4 &&
-              stack[stack.length - 1].sym === 'E' &&
-              ['+', '-', '*', '/'].includes(stack[stack.length - 2].sym) &&
-              stack[stack.length - 3].sym === 'E'
-            ) {
-              const right = stack.pop();
-              const op = stack.pop();
-              const left = stack.pop();
-              stack.push({ sym: 'E', node: { label: 'E', children: [left.node, op.node, right.node] } });
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Reduce E -> E ${op.sym} E (${a} ·> ${b})` });
-            } else {
-              errorMsg = `No matching handle to reduce near '${a}'`;
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-              break;
-            }
-          } else {
-            errorMsg = `Operator precedence error between '${a}' and '${b}'`;
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-            break;
-          }
-        }
-
-        const tree = stack.find(s => s.sym === 'E')?.node || { label: 'E', children: [] };
-        return {
-          grammar: OP_GRAMMAR,
-          ff,
-          opPrec: { symbols: OP_PREC_SYMBOLS, table: OP_PREC_TABLE, exprText: expr.map(e => e.lexeme).join(' ') },
-          steps,
-          tree,
-          accepted,
-          errorMsg,
-          modeLabel: 'Rightmost Derivation (Reverse) • Operator Precedence (SR)'
-        };
-      }
-
-      // =========================================================================
-      // Bottom-Up: LR(0), SLR(1), CLR(1), LALR(1)
-      // =========================================================================
-      function buildLR0Automaton(grammar, ff) {
-        function itemKey(item) {
-          return `${item.prod}:${item.dot}`;
-        }
-
-        function closure(items) {
-          const map = new Map();
-          const queue = [];
-          for (const it of items) {
-            const k = itemKey(it);
-            if (!map.has(k)) { map.set(k, it); queue.push(it); }
-          }
-          while (queue.length > 0) {
-            const it = queue.shift();
-            const prod = grammar.productions[it.prod];
-            const sym = prod.rhs[it.dot];
-            if (sym && ff.ntSet.has(sym)) {
-              grammar.productions.forEach((p, idx) => {
-                if (p.lhs === sym) {
-                  const nextIt = { prod: idx, dot: 0 };
-                  const k = itemKey(nextIt);
-                  if (!map.has(k)) { map.set(k, nextIt); queue.push(nextIt); }
-                }
-              });
-            }
-          }
-          return Array.from(map.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot));
-        }
-
-        function stateKey(items) {
-          return items.map(itemKey).join('|');
-        }
-
-        const startState = closure([{ prod: 0, dot: 0 }]);
-        const states = [startState];
-        const stateMap = new Map([[stateKey(startState), 0]]);
-        const transitions = []; // { from, sym, to }
-        const gotoMap = []; // stateIdx -> { sym: nextIdx }
-
-        for (let i = 0; i < states.length; i++) {
-          const items = states[i];
-          gotoMap[i] = {};
-          const bySym = new Map();
-          for (const it of items) {
-            const sym = grammar.productions[it.prod].rhs[it.dot];
-            if (sym) {
-              if (!bySym.has(sym)) bySym.set(sym, []);
-              bySym.get(sym).push({ prod: it.prod, dot: it.dot + 1 });
-            }
-          }
-          for (const [sym, moved] of bySym.entries()) {
-            const nextItems = closure(moved);
-            const k = stateKey(nextItems);
-            let targetIdx = stateMap.get(k);
-            if (targetIdx === undefined) {
-              targetIdx = states.length;
-              states.push(nextItems);
-              stateMap.set(k, targetIdx);
-            }
-            gotoMap[i][sym] = targetIdx;
-            transitions.push({ from: i, sym, to: targetIdx });
-          }
-        }
-
-        return { states, transitions, gotoMap };
-      }
-
-      function buildLR1Automaton(grammar, ff, mergeLALR) {
-        function itemKey(it) {
-          return `${it.prod}:${it.dot}:${it.la}`;
-        }
-
-        function closure(items) {
-          const map = new Map();
-          const queue = [];
-          for (const it of items) {
-            const k = itemKey(it);
-            if (!map.has(k)) { map.set(k, it); queue.push(it); }
-          }
-          while (queue.length > 0) {
-            const it = queue.shift();
-            const prod = grammar.productions[it.prod];
-            const B = prod.rhs[it.dot];
-            if (B && ff.ntSet.has(B)) {
-              const betaA = prod.rhs.slice(it.dot + 1).concat(it.la);
-              const laSet = ff.firstOfSeq(betaA);
-              grammar.productions.forEach((p, idx) => {
-                if (p.lhs === B) {
-                  for (const b of laSet) {
-                    if (b === EPS) continue;
-                    const nextIt = { prod: idx, dot: 0, la: b };
-                    const k = itemKey(nextIt);
-                    if (!map.has(k)) { map.set(k, nextIt); queue.push(nextIt); }
-                  }
-                }
-              });
-            }
-          }
-          return Array.from(map.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot) || a.la.localeCompare(b.la));
-        }
-
-        function stateKey(items) {
-          return items.map(itemKey).join('|');
-        }
-
-        const startState = closure([{ prod: 0, dot: 0, la: EOF }]);
-        let states = [startState];
-        const stateMap = new Map([[stateKey(startState), 0]]);
-        let transitions = [];
-        let gotoMap = [];
-
-        for (let i = 0; i < states.length; i++) {
-          const items = states[i];
-          gotoMap[i] = {};
-          const bySym = new Map();
-          for (const it of items) {
-            const sym = grammar.productions[it.prod].rhs[it.dot];
-            if (sym) {
-              if (!bySym.has(sym)) bySym.set(sym, []);
-              bySym.get(sym).push({ prod: it.prod, dot: it.dot + 1, la: it.la });
-            }
-          }
-          for (const [sym, moved] of bySym.entries()) {
-            const nextItems = closure(moved);
-            const k = stateKey(nextItems);
-            let targetIdx = stateMap.get(k);
-            if (targetIdx === undefined) {
-              targetIdx = states.length;
-              states.push(nextItems);
-              stateMap.set(k, targetIdx);
-            }
-            gotoMap[i][sym] = targetIdx;
-            transitions.push({ from: i, sym, to: targetIdx });
-          }
-        }
-
-        if (mergeLALR) {
-          const coreGroups = new Map();
-          const stateToMerged = new Array(states.length);
-          const mergedStates = [];
-
-          states.forEach((items, sIdx) => {
-            const coreSet = Array.from(new Set(items.map(it => `${it.prod}:${it.dot}`))).sort();
-            const coreKey = coreSet.join('|');
-            let mIdx = coreGroups.get(coreKey);
-            if (mIdx === undefined) {
-              mIdx = mergedStates.length;
-              coreGroups.set(coreKey, mIdx);
-              mergedStates.push(new Map());
-            }
-            stateToMerged[sIdx] = mIdx;
-            for (const it of items) {
-              mergedStates[mIdx].set(itemKey(it), it);
-            }
-          });
-
-          const newStates = mergedStates.map(m => Array.from(m.values()).sort((a, b) => (a.prod - b.prod) || (a.dot - b.dot) || a.la.localeCompare(b.la)));
-          const newGoto = Array.from({ length: newStates.length }, () => ({}));
-          const transSet = new Set();
-          const newTransitions = [];
-
-          for (const tr of transitions) {
-            const f = stateToMerged[tr.from];
-            const t = stateToMerged[tr.to];
-            newGoto[f][tr.sym] = t;
-            const tk = `${f}:${tr.sym}:${t}`;
-            if (!transSet.has(tk)) {
-              transSet.add(tk);
-              newTransitions.push({ from: f, sym: tr.sym, to: t });
-            }
-          }
-
-          states = newStates;
-          gotoMap = newGoto;
-          transitions = newTransitions;
-        }
-
-        return { states, transitions, gotoMap };
-      }
-
-      function buildLRTable(method, grammar, ff) {
-        const isLR1 = method === 'clr1' || method === 'lalr';
-        const automaton = isLR1
-          ? buildLR1Automaton(grammar, ff, method === 'lalr')
-          : buildLR0Automaton(grammar, ff);
-
-        const allTerminals = [...ff.terminals, EOF];
-        const action = Array.from({ length: automaton.states.length }, () => ({}));
-        const gotoTable = Array.from({ length: automaton.states.length }, () => ({}));
-        const conflicts = [];
-
-        function setAction(sIdx, term, val) {
-          const prev = action[sIdx][term];
-          if (!prev) {
-            action[sIdx][term] = val;
-          } else if (prev !== val && !prev.split('/').includes(val)) {
-            action[sIdx][term] = `${prev}/${val}`;
-            conflicts.push(`State I${sIdx}, '${term}': ${action[sIdx][term]}`);
-          }
-        }
-
-        automaton.states.forEach((items, sIdx) => {
-          // Shifts and GOTOs
-          for (const [sym, target] of Object.entries(automaton.gotoMap[sIdx])) {
-            if (ff.ntSet.has(sym)) {
-              gotoTable[sIdx][sym] = target;
-            } else {
-              setAction(sIdx, sym, `s${target}`);
-            }
-          }
-
-          // Reductions and Accept
-          for (const it of items) {
-            const prod = grammar.productions[it.prod];
-            if (it.dot === prod.rhs.length) {
-              if (it.prod === 0) {
-                setAction(sIdx, EOF, 'acc');
-              } else if (method === 'lr0') {
-                for (const t of allTerminals) setAction(sIdx, t, `r${it.prod}`);
-              } else if (method === 'slr1') {
-                for (const t of ff.follow[prod.lhs]) setAction(sIdx, t, `r${it.prod}`);
-              } else {
-                // CLR(1) or LALR(1)
-                setAction(sIdx, it.la, `r${it.prod}`);
-              }
-            }
-          }
-        });
-
-        return { automaton, action, gotoTable, allTerminals, conflicts };
-      }
-
-      function runLRParser(method, mappedTokens) {
-        const grammar = LR_GRAMMAR;
-        const ff = computeFirstAndFollow(grammar);
-        const lrData = buildLRTable(method, grammar, ff);
-
-        const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
-        const stateStack = [0];
-        const nodeStack = [];
-        const steps = [];
-        let ip = 0;
-        let accepted = false;
-        let errorMsg = null;
-        let guard = 0;
-
-        while (guard++ < 600) {
-          const curState = stateStack[stateStack.length - 1];
-          const cur = input[ip];
-          const cell = lrData.action[curState][cur.terminal];
-          const stackStr = stateStack.map((s, idx) => idx === 0 ? `${s}` : `${nodeStack[idx - 1].sym} ${s}`).join(' ');
-          const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
-
-          if (!cell) {
-            errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at state I${curState}`;
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-            break;
-          }
-
-          // Resolve conflict for execution if LR(0) has s/r by preferring shift so trace continues, while still showing conflict in table
-          const chosen = cell.includes('/') ? cell.split('/')[0] : cell;
-
-          if (chosen === 'acc') {
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: 'ACCEPT (Rightmost Derivation in reverse)' });
-            accepted = true;
-            break;
-          } else if (chosen.startsWith('s')) {
-            const nextState = parseInt(chosen.slice(1), 10);
-            steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `Shift '${cur.lexeme}' -> I${nextState}` });
-            nodeStack.push({
-              sym: cur.terminal,
-              node: { label: cur.lexeme === cur.terminal ? cur.terminal : `${cur.terminal} (${cur.lexeme})`, children: [] }
-            });
-            stateStack.push(nextState);
-            ip++;
-          } else if (chosen.startsWith('r')) {
-            const pIdx = parseInt(chosen.slice(1), 10);
-            const prod = grammar.productions[pIdx];
-            const poppedNodes = [];
-            for (let k = 0; k < prod.rhs.length; k++) {
-              stateStack.pop();
-              poppedNodes.unshift(nodeStack.pop().node);
-            }
-            const topState = stateStack[stateStack.length - 1];
-            const nextState = lrData.gotoTable[topState][prod.lhs];
-            if (nextState === undefined) {
-              errorMsg = `Missing GOTO[${topState}, ${prod.lhs}]`;
-              steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
-              break;
-            }
-            steps.push({
-              step: steps.length + 1,
-              stack: stackStr,
-              input: inputStr,
-              action: `Reduce (${pIdx}) ${prod.lhs} -> ${prod.rhs.join(' ')}`
-            });
-            nodeStack.push({ sym: prod.lhs, node: { label: prod.lhs, children: poppedNodes } });
-            stateStack.push(nextState);
-          }
-        }
-
-        const tree = nodeStack[0]?.node || { label: 'P', children: [] };
-        const names = { lr0: 'LR(0)', slr1: 'SLR(1)', clr1: 'CLR(1)', lalr: 'LALR(1)' };
-        return {
-          grammar,
-          ff,
-          lrData,
-          steps,
-          tree,
-          accepted,
-          errorMsg,
-          modeLabel: `Rightmost Derivation (Reverse) • ${names[method]} Parser`
-        };
-      }
+      const { KEYWORD_DOCS, runPunjabiLexer } = window.PunjabiLexer;
+      const {
+        EOF, mapTokensForParser, runLL1Parser, runRecursiveDescent,
+        runOperatorPrecedence, runLRParser, buildAST
+      } = window.PunjabiParser;
+      const { runSemanticAnalyzer } = window.PunjabiSemantic;
+      const { EXAMPLES, SAMPLES } = window.PunjabiExamples;
+
+      const { escapeHtml } = window.PunjabiViz;
 
       // =========================================================================
       // SVG Renderers (Linewise DFA, LR DFA, Call Graph, Parse Tree)
@@ -2554,6 +1433,7 @@
       // =========================================================================
       const navLexical = document.getElementById('nav-lexical');
       const navSyntax = document.getElementById('nav-syntax');
+      const navSemantic = document.getElementById('nav-semantic');
       const headerBreadcrumb = document.getElementById('header-breadcrumb');
       const headerPhaseBadge = document.getElementById('header-phase-badge');
       const headerDesc = document.getElementById('header-desc');
@@ -2563,6 +1443,7 @@
       const sampleSelect = document.getElementById('sample-select');
       const runLexerBtn = document.getElementById('run-lexer-btn');
       const runParserBtn = document.getElementById('run-parser-btn');
+      const runSemanticBtn = document.getElementById('run-semantic-btn');
       const resetBtn = document.getElementById('reset-btn');
 
       const syntaxControlsEl = document.getElementById('syntax-controls');
@@ -2572,6 +1453,7 @@
 
       const lexicalPanelEl = document.getElementById('lexical-tabs-panel');
       const syntaxPanelEl = document.getElementById('syntax-tabs-panel');
+      const semanticPanelEl = document.getElementById('semantic-tabs-panel');
 
       // Lexical tab elements
       const lexTabButtons = [
@@ -2625,27 +1507,56 @@
       const syntaxStackEl = document.getElementById('syntax-stack-content');
       const syntaxTreeEl = document.getElementById('syntax-tree-content');
 
+      // Semantic tab elements
+      const semTabButtons = [
+        document.getElementById('semtab-btn-symbols'),
+        document.getElementById('semtab-btn-errors'),
+        document.getElementById('semtab-btn-sdd')
+      ];
+      const semTabPanes = [
+        document.getElementById('semtab-pane-symbols'),
+        document.getElementById('semtab-pane-errors'),
+        document.getElementById('semtab-pane-sdd')
+      ];
+
+      const countSemSymbolsEl = document.getElementById('count-sem-symbols');
+      const countSemErrorsEl = document.getElementById('count-sem-errors');
+      const semStatusBannerEl = document.getElementById('sem-status-banner');
+      const semSymbolsEl = document.getElementById('sem-symbols-content');
+      const semErrorsEl = document.getElementById('sem-errors-content');
+      const semSddEl = document.getElementById('sem-sdd-content');
+
       let lastLexResult = null;
 
       // =========================================================================
       // Phase Switching
       // =========================================================================
       function switchPhase(phase) {
-        const isSyntax = phase === 'syntax';
-        navLexical.classList.toggle('active', !isSyntax);
-        navSyntax.classList.toggle('active', isSyntax);
+        const isLex = phase === 'lexical';
+        const isSyn = phase === 'syntax';
+        const isSem = phase === 'semantic';
 
-        lexicalPanelEl.classList.toggle('visible', !isSyntax);
-        syntaxPanelEl.classList.toggle('visible', isSyntax);
-        syntaxControlsEl.classList.toggle('visible', isSyntax);
+        navLexical.classList.toggle('active', isLex);
+        navSyntax.classList.toggle('active', isSyn);
+        navSemantic.classList.toggle('active', isSem);
 
-        runLexerBtn.style.display = isSyntax ? 'none' : 'inline-flex';
-        runParserBtn.style.display = isSyntax ? 'inline-flex' : 'none';
+        lexicalPanelEl.classList.toggle('visible', isLex);
+        syntaxPanelEl.classList.toggle('visible', isSyn);
+        semanticPanelEl.classList.toggle('visible', isSem);
+        syntaxControlsEl.classList.toggle('visible', isSyn);
 
-        if (isSyntax) {
+        runLexerBtn.style.display = isLex ? 'inline-flex' : 'none';
+        runParserBtn.style.display = isSyn ? 'inline-flex' : 'none';
+        runSemanticBtn.style.display = isSem ? 'inline-flex' : 'none';
+
+        if (isSyn) {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Syntax Analyzer';
           headerPhaseBadge.textContent = 'Phase 2 of 6';
           headerDesc.textContent = 'Builds Grammar, FIRST/FOLLOW, DFA, Parsing Table, Stack Trace & Parse Tree.';
+        } else if (isSem) {
+          headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Semantic Analyzer';
+          headerPhaseBadge.textContent = 'Phase 3 of 6';
+          headerDesc.textContent = 'Validates declarations, scope, data type compatibility, SDD rules & activation records.';
         } else {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Lexical Analyzer';
           headerPhaseBadge.textContent = 'Phase 1 of 6';
@@ -2655,6 +1566,7 @@
 
       navLexical.addEventListener('click', () => switchPhase('lexical'));
       navSyntax.addEventListener('click', () => switchPhase('syntax'));
+      navSemantic.addEventListener('click', () => switchPhase('semantic'));
 
       // Parser Category -> Parser Method Options
       function updateParserOptions() {
@@ -2731,6 +1643,7 @@
 
       const activateLexTab = bindTabGroup(lexTabButtons, lexTabPanes);
       const activateSynTab = bindTabGroup(synTabButtons, synTabPanes);
+      const activateSemTab = bindTabGroup(semTabButtons, semTabPanes);
 
       synTabButtons[4].addEventListener('click', () => {
         requestAnimationFrame(() => {
@@ -2917,8 +1830,52 @@
         });
       }
 
+      function renderSemanticResults(sem) {
+        countSemSymbolsEl.textContent = String(sem.symbolTable.length);
+        countSemErrorsEl.textContent = String(sem.errors.length);
+        countSemErrorsEl.classList.toggle('has-errors', sem.summary.errors > 0);
+
+        semStatusBannerEl.innerHTML = sem.passed
+          ? `<div class="status-banner"><span class="severity-tag">PASSED</span><span>Semantic Analysis ${sem.status}: ${sem.summary.symbols} symbols, ${sem.summary.errors} error(s), ${sem.summary.warnings} warning(s).</span></div>`
+          : `<div class="status-banner"><span class="severity-tag">FAILED</span><span>Semantic Analysis Failed: ${sem.summary.errors} error(s), ${sem.summary.warnings} warning(s).</span></div>`;
+
+        if (sem.symbolTable.length === 0) {
+          semSymbolsEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Empty</div><div class="empty-state-text">No symbols declared.</div></div>`;
+        } else {
+          const rows = sem.symbolTable.map((s) => `
+            <tr>
+              <td class="mono-cell"><strong>${escapeHtml(s.name)}</strong></td>
+              <td class="mono-cell">${escapeHtml(s.type)}</td>
+              <td>${escapeHtml(s.kind)}</td>
+              <td><span class="badge badge-scope-${s.scope.startsWith('global') ? 'global' : 'local'}">${escapeHtml(s.scope)}</span></td>
+              <td class="muted-cell">${s.lineDeclared}</td>
+              <td class="mono-cell">${s.sizeBytes} B (+${s.offset})</td>
+            </tr>`).join('');
+          semSymbolsEl.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Type</th><th>Kind</th><th>Scope</th><th>Line</th><th>Size / Offset</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+
+        if (sem.errors.length === 0) {
+          semErrorsEl.innerHTML = `<div class="success-state" role="status"><span class="severity-tag">OK</span><span>No semantic errors found. Declarations and types are valid.</span></div>`;
+        } else {
+          semErrorsEl.innerHTML = sem.errors.map((err) => `
+            <article class="error-card ${err.severity === 'warning' ? 'warning-card' : ''}">
+              <div class="error-card-top">
+                <div class="error-msg-group"><span class="severity-tag">${err.severity === 'warning' ? 'WARN' : 'ERR'}</span><span>${escapeHtml(err.errorType)}: ${escapeHtml(err.message)}</span></div>
+                <div class="error-chips"><span class="loc-chip">Line ${err.line}</span></div>
+              </div>
+              <div class="error-fix"><strong>Suggested Fix:</strong> ${escapeHtml(err.fix)}</div>
+            </article>`).join('');
+        }
+
+        const checkRows = sem.checks.map(c => `<tr><td><strong>${escapeHtml(c.name)}</strong></td><td><span class="badge ${c.status === 'Pass' ? 'badge-scope-global' : 'badge-OPERATOR'}">${c.status}</span></td><td>${escapeHtml(c.detail)}</td></tr>`).join('');
+        const sddRows = sem.sddTrace.map(r => `<tr><td class="muted-cell">${r.line}</td><td class="mono-cell">${escapeHtml(r.production)}</td><td class="mono-cell">${escapeHtml(r.rule)}</td></tr>`).join('');
+        semSddEl.innerHTML = `
+          <table class="data-table" style="margin-bottom:14px;"><thead><tr><th>Semantic Check</th><th>Status</th><th>Details</th></tr></thead><tbody>${checkRows}</tbody></table>
+          <table class="data-table"><thead><tr><th>Line</th><th>Production</th><th>SDD Action</th></tr></thead><tbody>${sddRows}</tbody></table>`;
+      }
+
       // =========================================================================
-      // Actions
+      // Actions (Manual Run Only)
       // =========================================================================
       runLexerBtn.addEventListener('click', () => {
         const res = runPunjabiLexer(editorEl.value);
@@ -2948,7 +1905,27 @@
         else synRes = runLRParser(method, mapped);
 
         renderSyntaxResults(method, synRes);
-        activateSynTab(3); // Show Stack & Derivation or let user switch tabs
+        activateSynTab(3);
+      });
+
+      runSemanticBtn.addEventListener('click', () => {
+        const lexRes = runPunjabiLexer(editorEl.value);
+        lastLexResult = lexRes;
+        if (lexRes.summary.errors > 0 || lexRes.tokens.length === 0) {
+          semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Fix lexical errors before running Semantic Analysis.</span></div>`;
+          activateSemTab(0);
+          return;
+        }
+        const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
+        if (!synRes.accepted) {
+          semStatusBannerEl.innerHTML = `<div class="status-banner"><span class="severity-tag">BLOCKED</span><span>Syntax error: ${escapeHtml(synRes.errorMsg || 'Parse failed')}. Fix syntax before running Semantic Analysis.</span></div>`;
+          activateSemTab(0);
+          return;
+        }
+        const ast = buildAST(lexRes.tokens, lexRes.lines);
+        const sem = runSemanticAnalyzer(ast);
+        renderSemanticResults(sem);
+        activateSemTab(sem.summary.errors > 0 ? 1 : 0);
       });
 
       resetBtn.addEventListener('click', () => {
@@ -2956,6 +1933,9 @@
         editorEl.value = SAMPLES.basic;
         updateLineNumbers();
       });
+
+      // Populate Sample Select with all 22 PunjabiLang examples
+      sampleSelect.innerHTML = EXAMPLES.map(ex => `<option value="${ex.id}">${escapeHtml(ex.title)}</option>`).join('');
 
       // Theme Toggle (Light / Dark Mode)
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
