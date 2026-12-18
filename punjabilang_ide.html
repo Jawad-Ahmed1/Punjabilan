@@ -2504,15 +2504,53 @@
 
       function buildAnnotatedSemanticTree(node, sem) {
         if (!node) return null;
-        const raw = String(node.label ?? node.name ?? 'node');
-        const symbol = sem.symbolTable.find((item) => raw === item.name || raw.includes(` ${item.name}`) || raw.includes(`(${item.name}`));
-        let annotation = '';
-        if (symbol) annotation = ` : ${symbol.type} [${symbol.scope}]`;
-        else if (/^(NUMBER|STRING|CHAR|BOOLEAN|Literal)$/i.test(raw)) annotation = ' : literal';
-        return {
-          label: raw + annotation,
-          children: (node.children || []).map((child) => buildAnnotatedSemanticTree(child, sem)).filter(Boolean)
+        const symbols = sem.symbolTable || [];
+        const findSymbol = (name) => symbols.find((item) => item.name === name);
+        const exprType = (n) => {
+          if (!n) return '—';
+          if (n.kind === 'Literal') {
+            if (typeof n.raw === 'number') return String(n.raw).includes('.') ? 'dasham' : 'ank';
+            if (n.raw === 'sach' || n.raw === 'jhooth') return 'sach_jhooth';
+            if (String(n.raw).startsWith('"')) return 'likhat';
+            if (String(n.raw).startsWith("'")) return 'akhar';
+          }
+          if (n.kind === 'Identifier') return findSymbol(n.name)?.type || 'undeclared';
+          if (['RelExpr', 'LogicalExpr'].includes(n.kind)) return 'sach_jhooth';
+          if (n.kind === 'BinaryExpr') {
+            const l = exprType(n.left), r = exprType(n.right);
+            return l === 'dasham' || r === 'dasham' ? 'dasham' : (l === 'ank' && r === 'ank' ? 'ank' : 'expression');
+          }
+          return n.dataType || n.type || '—';
         };
+        const valueOf = (n) => {
+          if (!n) return '—';
+          if (n.kind === 'Literal') return String(n.raw);
+          if (n.kind === 'Identifier') return findSymbol(n.name)?.valuePreview || 'runtime value';
+          if (n.kind === 'BinaryExpr' || n.kind === 'RelExpr' || n.kind === 'LogicalExpr') return `${valueOf(n.left)} ${n.op} ${valueOf(n.right)}`;
+          return n.valuePreview || n.name || '—';
+        };
+        const scopeOf = (n) => n?.kind === 'Identifier' ? (findSymbol(n.name)?.scope || 'unknown') : (n?.scope || '—');
+        const labelOf = (n) => {
+          let base = n.kind || n.label || n.name || 'Node';
+          if (n.kind === 'Program') base = 'Program (shuru..khatam)';
+          if (n.kind === 'VarDecl') base = `VarDecl: ${n.dataType} ${n.name}`;
+          if (n.kind === 'AssignStmt') base = `Assign: ${n.name}`;
+          if (n.kind === 'Identifier') base = n.name;
+          if (n.kind === 'Literal') base = String(n.raw);
+          const type = exprType(n), value = valueOf(n), scope = scopeOf(n);
+          return `${base} [type=${type}; value=${value}; scope=${scope}]`;
+        };
+        const children = [];
+        if (node.kind === 'Program') children.push(...(node.body || []));
+        else if (node.kind === 'VarDecl' && node.init) children.push(node.init);
+        else if (node.kind === 'AssignStmt') children.push(node.value);
+        else if (node.kind === 'PrintStmt' || node.kind === 'ReturnStmt') children.push(node.expr);
+        else if (node.kind === 'BinaryExpr' || node.kind === 'RelExpr' || node.kind === 'LogicalExpr') children.push(node.left, node.right);
+        else if (node.kind === 'ArrayAccess') children.push(node.index);
+        else if (node.kind === 'IfStmt') children.push(node.condition, ...(node.thenBody || []), ...(node.elseBody || []));
+        else if (node.kind === 'WhileStmt') children.push(node.condition, ...(node.body || []));
+        else if (node.kind === 'FuncDecl') children.push(...(node.body || []));
+        return { label: labelOf(node), children: children.filter(Boolean).map((child) => buildAnnotatedSemanticTree(child, sem)) };
       }
 
       function renderSemanticResults(sem, synRes, ast) {
@@ -2560,8 +2598,7 @@
 
         if (synRes && synRes.tree) {
           semParseTreeEl.innerHTML = renderParseTreeSvg(synRes.tree, 'Concrete Parse Tree');
-          const visualAst = ast ? astToVisualTree(ast) : synRes.tree;
-          const annotated = buildAnnotatedSemanticTree(visualAst, sem);
+          const annotated = buildAnnotatedSemanticTree(ast, sem);
           semAnnotatedTreeEl.innerHTML = renderParseTreeSvg(annotated, 'Annotated Parse Tree');
         } else {
           semParseTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before opening the semantic tree.</div></div>`;
