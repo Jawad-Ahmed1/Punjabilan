@@ -1344,7 +1344,7 @@
       <div class="sidebar-brand">
         <div class="brand-row">
           <span class="brand-title">PunjabiLang</span>
-          <span class="version-chip">v1.0</span>
+          <span class="version-chip">v2.0</span>
         </div>
         <div class="brand-subtitle">Compiler IDE</div>
       </div>
@@ -1721,29 +1721,40 @@
         }
         if (!lineTokens || lineTokens.length === 0) return `<div class="empty-state"><div class="empty-state-tag">Comment</div><div class="empty-state-text">Line contains no lexable tokens.</div></div>`;
 
-        const r = 27, stepX = 142, startX = 76, cy = 128;
-        const totalW = Math.max(720, startX + lineTokens.length * stepX + 90);
+        const r = 27, stepX = 92, startX = 76, cy = 128;
+        const input = lineText.trim();
+        const chars = Array.from(input);
+        const charMeta = [];
+        const acceptingAt = new Set();
+        let consumed = 0;
+        lineTokens.forEach((tok) => {
+          Array.from(tok.lexeme).forEach((ch) => charMeta.push({ ch, type: tok.type }));
+          consumed += Array.from(tok.lexeme).length;
+          acceptingAt.add(consumed);
+        });
+        const totalW = Math.max(720, startX + chars.length * stepX + 90);
         const colour = { KEYWORD: '#8b5cf6', IDENTIFIER: '#0284c7', NUMBER: '#d97706', STRING: '#16a34a', CHAR: '#16a34a', OPERATOR: '#e11d48', DELIMITER: '#0f766e', TERMINATOR: '#db2777' };
         let svg = `<svg width="${totalW}" height="260" viewBox="0 0 ${totalW} 260" xmlns="http://www.w3.org/2000/svg" class="compiler-svg dfa-simulation-svg">`;
         svg += `<defs><marker id="lex-dfa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>`;
-        svg += `<text x="20" y="25" font-size="12" font-weight="700" fill="var(--ink)">Input: ${escapeHtml(lineText.trim())}</text>`;
-        svg += `<text x="20" y="45" font-size="11" fill="var(--ink-muted)">Token recognition path • q0 = start • double circle = accepting state</text>`;
+        svg += `<text x="20" y="25" font-size="12" font-weight="700" fill="var(--ink)">Input: ${escapeHtml(input)}</text>`;
+        svg += `<text x="20" y="45" font-size="11" fill="var(--ink-muted)">Character-level lexical path • q0 = start • double circle = token boundary</text>`;
         svg += `<line x1="15" y1="${cy}" x2="${startX - r - 5}" y2="${cy}" stroke="#2563eb" stroke-width="2" marker-end="url(#lex-dfa-arrow)"/><text x="18" y="${cy - 10}" font-size="10" font-weight="700" fill="#2563eb">start</text>`;
 
         const stateX = (idx) => startX + idx * stepX;
-        lineTokens.forEach((tok, idx) => {
+        chars.forEach((ch, idx) => {
           const prevX = stateX(idx), nextX = stateX(idx + 1), midX = (prevX + nextX) / 2;
           svg += `<line class="dfa-transition dfa-step-${idx}" x1="${prevX + r}" y1="${cy}" x2="${nextX - r - 4}" y2="${cy}" stroke="#64748b" stroke-width="2" marker-end="url(#lex-dfa-arrow)"/>`;
-          svg += `<rect x="${midX - 49}" y="${cy - 38}" width="98" height="22" rx="5" fill="var(--bg-elevated)" stroke="${colour[tok.type] || '#64748b'}"/><text x="${midX}" y="${cy - 23}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${escapeHtml(tok.lexeme.slice(0, 14))}</text>`;
+          const meta = charMeta[idx] || { type: 'CHAR' };
+          svg += `<rect x="${midX - 22}" y="${cy - 38}" width="44" height="22" rx="5" fill="var(--bg-elevated)" stroke="${colour[meta.type] || '#64748b'}"/><text x="${midX}" y="${cy - 23}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${escapeHtml(ch === ' ' ? '␠' : ch)}</text>`;
         });
-        for (let idx = 0; idx <= lineTokens.length; idx++) {
-          const x = stateX(idx), isAccept = idx > 0, token = lineTokens[idx - 1];
-          const stroke = isAccept ? (colour[token.type] || '#2563eb') : '#2563eb';
-          svg += `<g class="dfa-state dfa-state-${idx}" data-state-index="${idx}"><circle cx="${x}" cy="${cy}" r="${r}" fill="var(--bg-base)" stroke="${stroke}" stroke-width="2.5"/>${isAccept ? `<circle cx="${x}" cy="${cy}" r="${r - 6}" fill="none" stroke="${stroke}" stroke-width="1.6"/>` : ''}<text x="${x}" y="${cy + 5}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">q${idx}</text><text x="${x}" y="${cy + 49}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${isAccept ? escapeHtml(token.type) : 'start'}</text></g>`;
+        for (let idx = 0; idx <= chars.length; idx++) {
+          const x = stateX(idx), isAccept = acceptingAt.has(idx), meta = charMeta[Math.max(0, idx - 1)];
+          const stroke = isAccept ? (colour[meta?.type] || '#16a34a') : (idx === 0 ? '#2563eb' : '#64748b');
+          svg += `<g class="dfa-state dfa-state-${idx}" data-state-index="${idx}"><circle cx="${x}" cy="${cy}" r="${r}" fill="var(--bg-base)" stroke="${stroke}" stroke-width="2.5"/>${isAccept ? `<circle cx="${x}" cy="${cy}" r="${r - 6}" fill="none" stroke="${stroke}" stroke-width="1.6"/>` : ''}<text x="${x}" y="${cy + 5}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">q${idx}</text><text x="${x}" y="${cy + 49}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink-muted)">${idx === 0 ? 'start' : (isAccept ? escapeHtml(meta?.type || 'accept') : 'scan')}</text></g>`;
         }
         svg += `</svg>`;
-        const stepCount = lineTokens.length + 1;
-        return `<div class="dfa-simulation" data-dfa-steps="${stepCount}"><div class="dfa-sim-toolbar"><div><strong>Lexical DFA simulation</strong><span id="dfa-sim-status">Ready at q0</span></div><div class="dfa-sim-actions"><button type="button" class="btn btn-muted btn-sm" data-dfa-action="reset">Reset</button><button type="button" class="btn btn-muted btn-sm" data-dfa-action="step">Next step</button><button type="button" class="btn btn-primary btn-sm" data-dfa-action="play">▶ Play</button><label class="dfa-speed">Speed <select class="select-control" data-dfa-speed><option value="900">Slow</option><option value="500" selected>Normal</option><option value="220">Fast</option></select></label></div></div><div class="dfa-progress"><span data-dfa-progress></span></div><div class="dfa-svg-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start state</span><span><i class="legend-dot legend-accept"></i>Accepting token state</span><span><i class="legend-dot legend-transition"></i>Transition label = consumed lexeme</span></div></div>`;
+        const stepCount = chars.length + 1;
+        return `<div class="dfa-simulation" data-dfa-steps="${stepCount}"><div class="dfa-sim-toolbar"><div><strong>Lexical DFA simulation</strong><span id="dfa-sim-status">Ready at q0</span></div><div class="dfa-sim-actions"><button type="button" class="btn btn-muted btn-sm" data-dfa-action="reset">Reset</button><button type="button" class="btn btn-muted btn-sm" data-dfa-action="step">Next step</button><button type="button" class="btn btn-primary btn-sm" data-dfa-action="play">▶ Play</button><label class="dfa-speed">Speed <select class="select-control" data-dfa-speed><option value="900">Slow</option><option value="500" selected>Normal</option><option value="220">Fast</option></select></label></div></div><div class="dfa-progress"><span data-dfa-progress></span></div><div class="dfa-svg-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start state</span><span><i class="legend-dot legend-accept"></i>Token boundary</span><span><i class="legend-dot legend-transition"></i>Transition label = consumed character</span></div></div>`;
       }
 
       function renderLRDFASvg(grammar, lrData) {
