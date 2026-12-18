@@ -1226,6 +1226,12 @@
     .dfa-progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2563eb, #8b5cf6); transition: width .2s ease; }
     .dfa-svg-scroll { flex: 1; min-height: 280px; overflow: auto; padding: 14px 8px 8px; }
     .dfa-simulation-svg { display: block; min-width: 720px; }
+    .dfa-automaton-scroll { overflow: auto; padding: 12px 8px 4px; border-bottom: 1px solid var(--border); }
+    .lexical-automaton-svg { display: block; min-width: 1100px; }
+    .dfa-path-heading { padding: 8px 14px 2px; color: var(--ink-muted); font: 600 11px var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
+    .lr-dfa-viewport { display: flex; flex-direction: column; height: 100%; min-height: 360px; border: 1px solid var(--border); overflow: hidden; }
+    .lr-dfa-scroll { flex: 1; overflow: auto; padding: 12px; }
+    .lr-dfa-scroll svg { display: block; min-width: 1060px; margin: 0 auto; }
     .dfa-state, .dfa-transition { transition: opacity .2s ease, filter .2s ease, stroke .2s ease; }
     .dfa-state.is-current { filter: drop-shadow(0 0 7px rgba(37, 99, 235, .75)); }
     .dfa-state.is-current circle:first-child { stroke: #2563eb; stroke-width: 4; }
@@ -1734,6 +1740,37 @@
         });
         const totalW = Math.max(720, startX + chars.length * stepX + 90);
         const colour = { KEYWORD: '#8b5cf6', IDENTIFIER: '#0284c7', NUMBER: '#d97706', STRING: '#16a34a', CHAR: '#16a34a', OPERATOR: '#e11d48', DELIMITER: '#0f766e', TERMINATOR: '#db2777' };
+        const automatonStates = [
+          ['q0', 'Start', 92, 116, '#2563eb'], ['qID', 'Identifier / Keyword', 276, 60, '#0284c7'],
+          ['qNUM', 'Number', 276, 172, '#d97706'], ['qSTR', 'String', 500, 60, '#16a34a'],
+          ['qCHAR', 'Character', 500, 172, '#16a34a'], ['qOP', 'Operator', 724, 60, '#e11d48'],
+          ['qDEL', 'Delimiter', 724, 172, '#0f766e'], ['qCOM', 'Comment', 948, 60, '#6a9955'],
+          ['qDEAD', 'Dead / Error', 948, 172, '#ef4444']
+        ];
+        let automatonSvg = `<svg class="compiler-svg lexical-automaton-svg" width="1100" height="250" viewBox="0 0 1100 250" xmlns="http://www.w3.org/2000/svg"><defs><marker id="generic-dfa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs><text x="20" y="22" font-size="12" font-weight="700" fill="var(--ink)">PunjabiLang Lexical DFA</text><text x="20" y="40" font-size="10.5" fill="var(--ink-muted)">Reusable scanner states • double circles accept a complete lexeme • invalid input goes to qDEAD</text>`;
+        const point = Object.fromEntries(automatonStates.map(([id, label, x, y, stroke]) => [id, { x, y, label, stroke }]));
+        const edge = (from, to, label, bend = 0) => {
+          const a = point[from], b = point[to];
+          const x1 = a.x + 28, x2 = b.x - 28, mid = (x1 + x2) / 2;
+          return `<line x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="#64748b" stroke-width="1.5" marker-end="url(#generic-dfa-arrow)"/><text x="${mid}" y="${(a.y + b.y) / 2 - 5 + bend}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">${escapeHtml(label)}</text>`;
+        };
+        automatonSvg += edge('q0', 'qID', 'letter / _');
+        automatonSvg += edge('q0', 'qNUM', 'digit');
+        automatonSvg += edge('q0', 'qSTR', '"');
+        automatonSvg += edge('q0', 'qCHAR', "'");
+        automatonSvg += edge('q0', 'qOP', 'operator');
+        automatonSvg += edge('q0', 'qDEL', 'delimiter');
+        automatonSvg += edge('q0', 'qCOM', '#');
+        automatonSvg += edge('q0', 'qDEAD', 'other');
+        [['qID','letters / digits / _'], ['qNUM','digits / .'], ['qSTR','string chars'], ['qCHAR','char / escape'], ['qOP','operator chars'], ['qDEL','delimiter'], ['qCOM','comment chars']].forEach(([id, label]) => {
+          const p = point[id];
+          automatonSvg += `<path d="M ${p.x - 12} ${p.y - 25} C ${p.x - 48} ${p.y - 66}, ${p.x + 48} ${p.y - 66}, ${p.x + 12} ${p.y - 25}" fill="none" stroke="#64748b" stroke-width="1.4" marker-end="url(#generic-dfa-arrow)"/><text x="${p.x}" y="${p.y - 57}" text-anchor="middle" font-size="9" fill="var(--ink-muted)">${escapeHtml(label)}</text>`;
+        });
+        automatonStates.forEach(([id, label, x, y, stroke]) => {
+          const accepting = !['q0', 'qDEAD'].includes(id);
+          automatonSvg += `<g class="dfa-automaton-state"><circle cx="${x}" cy="${y}" r="28" fill="var(--bg-base)" stroke="${stroke}" stroke-width="2.4"/>${accepting ? `<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="${stroke}" stroke-width="1.5"/>` : ''}<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ink)">${id}</text><text x="${x}" y="${y + 47}" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">${escapeHtml(label)}</text></g>`;
+        });
+        automatonSvg += `</svg>`;
         let svg = `<svg width="${totalW}" height="260" viewBox="0 0 ${totalW} 260" xmlns="http://www.w3.org/2000/svg" class="compiler-svg dfa-simulation-svg">`;
         svg += `<defs><marker id="lex-dfa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/></marker></defs>`;
         svg += `<text x="20" y="25" font-size="12" font-weight="700" fill="var(--ink)">Input: ${escapeHtml(input)}</text>`;
@@ -1754,7 +1791,7 @@
         }
         svg += `</svg>`;
         const stepCount = chars.length + 1;
-        return `<div class="dfa-simulation" data-dfa-steps="${stepCount}"><div class="dfa-sim-toolbar"><div><strong>Lexical DFA simulation</strong><span id="dfa-sim-status">Ready at q0</span></div><div class="dfa-sim-actions"><button type="button" class="btn btn-muted btn-sm" data-dfa-action="reset">Reset</button><button type="button" class="btn btn-muted btn-sm" data-dfa-action="step">Next step</button><button type="button" class="btn btn-primary btn-sm" data-dfa-action="play">▶ Play</button><label class="dfa-speed">Speed <select class="select-control" data-dfa-speed><option value="900">Slow</option><option value="500" selected>Normal</option><option value="220">Fast</option></select></label></div></div><div class="dfa-progress"><span data-dfa-progress></span></div><div class="dfa-svg-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start state</span><span><i class="legend-dot legend-accept"></i>Token boundary</span><span><i class="legend-dot legend-transition"></i>Transition label = consumed character</span></div></div>`;
+        return `<div class="dfa-simulation" data-dfa-steps="${stepCount}"><div class="dfa-sim-toolbar"><div><strong>Lexical DFA simulation</strong><span id="dfa-sim-status">Ready at q0</span></div><div class="dfa-sim-actions"><button type="button" class="btn btn-muted btn-sm" data-dfa-action="reset">Reset</button><button type="button" class="btn btn-muted btn-sm" data-dfa-action="step">Next step</button><button type="button" class="btn btn-primary btn-sm" data-dfa-action="play">▶ Play</button><label class="dfa-speed">Speed <select class="select-control" data-dfa-speed><option value="900">Slow</option><option value="500" selected>Normal</option><option value="220">Fast</option></select></label></div></div><div class="dfa-progress"><span data-dfa-progress></span></div><div class="dfa-automaton-scroll">${automatonSvg}</div><div class="dfa-path-heading">Selected line transition path</div><div class="dfa-svg-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start state</span><span><i class="legend-dot legend-accept"></i>Accepting state</span><span><i class="legend-dot legend-transition"></i>Transition label</span></div></div>`;
       }
 
       function renderLRDFASvg(grammar, lrData) {
@@ -1774,13 +1811,24 @@
         let svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">`;
         svg += `<defs><marker id="lr-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-muted)"/></marker></defs>`;
 
+        const stateKind = (items) => {
+          const accept = items.some((it) => it.prod === 0 && it.dot === grammar.productions[0].rhs.length);
+          const reduce = items.some((it) => it.dot === grammar.productions[it.prod].rhs.length);
+          return accept ? 'accept' : (reduce ? 'reduce' : 'shift');
+        };
+        const first = pos(0);
+        svg += `<line x1="${first.x - 52}" y1="${first.y + cardH / 2}" x2="${first.x - 4}" y2="${first.y + cardH / 2}" stroke="#007acc" stroke-width="2" marker-end="url(#lr-arr)"/><text x="${first.x - 50}" y="${first.y + cardH / 2 - 8}" font-size="10" font-weight="700" fill="#007acc">start</text>`;
+
         // Draw transitions first
         transitions.forEach((tr) => {
           const p1 = pos(tr.from);
           const p2 = pos(tr.to);
           const x1 = p1.x + cardW / 2, y1 = p1.y + cardH / 2;
           const x2 = p2.x + cardW / 2, y2 = p2.y + cardH / 2;
-          if (tr.from === tr.to) return;
+          if (tr.from === tr.to) {
+            svg += `<path d="M ${x1 - 18} ${y1 - cardH / 2 + 5} C ${x1 - 42} ${y1 - cardH / 2 - 28}, ${x1 + 42} ${y1 - cardH / 2 - 28}, ${x1 + 18} ${y1 - cardH / 2 + 5}" fill="none" stroke="var(--border)" stroke-width="1.4" marker-end="url(#lr-arr)"/><text x="${x1}" y="${y1 - cardH / 2 - 18}" text-anchor="middle" font-size="9.5" fill="var(--ink-muted)">${escapeHtml(tr.sym)}</text>`;
+            return;
+          }
           svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--border)" stroke-width="1.2" marker-end="url(#lr-arr)"/>`;
           const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
           svg += `<rect x="${mx - 14}" y="${my - 8}" width="28" height="15" rx="2" fill="var(--bg-base)" stroke="var(--border)"/>`;
@@ -1790,7 +1838,9 @@
         // Draw state boxes
         states.forEach((items, idx) => {
           const p = pos(idx);
-          svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="${cardH}" rx="4" fill="var(--bg-base)" stroke="var(--ink)" stroke-width="1.4"/>`;
+          const kind = stateKind(items);
+          const stateStroke = kind === 'accept' ? '#4ec9b0' : (kind === 'reduce' ? '#ce9178' : (idx === 0 ? '#007acc' : 'var(--ink)'));
+          svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="${cardH}" rx="4" fill="var(--bg-base)" stroke="${stateStroke}" stroke-width="1.8"/>${kind !== 'shift' ? `<rect x="${p.x + 4}" y="${p.y + 4}" width="${cardW - 8}" height="${cardH - 8}" rx="2" fill="none" stroke="${stateStroke}" stroke-width="1.2"/>` : ''}`;
           svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="22" rx="4" fill="var(--ink)"/>`;
           svg += `<text x="${p.x + 8}" y="${p.y + 15}" font-size="11" font-weight="700" fill="var(--bg-base)">State I${idx}</text>`;
           svg += `<text x="${p.x + cardW - 8}" y="${p.y + 15}" text-anchor="end" font-size="10" fill="var(--bg-elevated)">${items.length} items</text>`;
@@ -1809,7 +1859,7 @@
         });
 
         svg += `</svg>`;
-        return svg;
+        return `<div class="lr-dfa-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">LR State Automaton</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="lr-dfa-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start</span><span><i class="legend-dot legend-accept"></i>Accept</span><span><i class="legend-dot" style="border-color:#ce9178"></i>Reduce</span></div></div>`;
       }
 
       function renderParseTreeSvg(root) {
@@ -1979,7 +2029,7 @@
         if (!button) return;
         const viewport = button.closest('.viz-viewport');
         if (!viewport) return;
-        const canvas = viewport.querySelector('.tree-scroll-canvas');
+        const canvas = viewport.querySelector('.tree-scroll-canvas, .lr-dfa-scroll');
         const svg = canvas?.querySelector('svg');
         if (!svg) return;
         let zoom = Number(viewport.getAttribute('data-zoom') || 1);
@@ -2310,6 +2360,43 @@
       // =========================================================================
       // Phase 2 Rendering
       // =========================================================================
+      function renderTopDownAutomaton(grammar, ff) {
+        const nts = grammar.nonTerminals || [];
+        const cols = Math.min(5, Math.max(3, Math.ceil(Math.sqrt(nts.length))));
+        const cardW = 190, cardH = 74, gapX = 34, gapY = 34;
+        const rows = Math.ceil(nts.length / cols);
+        const totalW = Math.max(760, cols * (cardW + gapX) + 30);
+        const totalH = Math.max(300, rows * (cardH + gapY) + 80);
+        const pos = (idx) => ({ x: 20 + (idx % cols) * (cardW + gapX), y: 55 + Math.floor(idx / cols) * (cardH + gapY) });
+        const index = new Map(nts.map((nt, i) => [nt, i]));
+        let svg = `<svg class="compiler-svg topdown-automaton-svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg"><defs><marker id="topdown-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9z" fill="#64748b"/></marker></defs><text x="20" y="24" font-size="12" font-weight="700" fill="var(--ink)">Top-Down Predictive Automaton</text><text x="20" y="42" font-size="10.5" fill="var(--ink-muted)">Non-terminal states • edges show grammar expansion / predictive transition</text>`;
+        const edges = [];
+        grammar.productions.forEach((prod) => {
+          const from = index.get(prod.lhs);
+          if (from === undefined) return;
+          prod.rhs.forEach((sym, rhsIndex) => {
+            if (index.has(sym)) edges.push({ from, to: index.get(sym), label: `${prod.lhs} → … ${sym}`, offset: rhsIndex });
+          });
+        });
+        edges.forEach((edge) => {
+          const a = pos(edge.from), b = pos(edge.to);
+          const x1 = a.x + cardW / 2, y1 = a.y + cardH / 2, x2 = b.x + cardW / 2, y2 = b.y + cardH / 2;
+          if (edge.from === edge.to) {
+            svg += `<path d="M${x1 - 16} ${a.y + 10} C${x1 - 48} ${a.y - 25},${x1 + 48} ${a.y - 25},${x1 + 16} ${a.y + 10}" fill="none" stroke="#64748b" stroke-width="1.4" marker-end="url(#topdown-arrow)"/><text x="${x1}" y="${a.y - 12}" text-anchor="middle" font-size="9" fill="var(--ink-muted)">${escapeHtml(edge.label)}</text>`;
+          } else {
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+            svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#64748b" stroke-width="1.3" marker-end="url(#topdown-arrow)"/><rect x="${mx - 45}" y="${my - 9}" width="90" height="16" rx="3" fill="var(--bg-base)" stroke="var(--border)"/><text x="${mx}" y="${my + 3}" text-anchor="middle" font-size="8.5" fill="var(--ink)">${escapeHtml(edge.label.slice(0, 20))}</text>`;
+          }
+        });
+        nts.forEach((nt, idx) => {
+          const p = pos(idx);
+          const isStart = idx === 0;
+          svg += `<rect x="${p.x}" y="${p.y}" width="${cardW}" height="${cardH}" rx="5" fill="var(--bg-base)" stroke="${isStart ? '#007acc' : 'var(--border)'}" stroke-width="${isStart ? 2.2 : 1.4}"/><rect x="${p.x}" y="${p.y}" width="${cardW}" height="22" rx="5" fill="${isStart ? '#0e639c' : 'var(--bg-elevated)'}"/><text x="${p.x + 8}" y="${p.y + 15}" font-size="11" font-weight="700" fill="${isStart ? '#fff' : 'var(--ink)'}">${escapeHtml(nt)}</text><text x="${p.x + 8}" y="${p.y + 42}" font-size="9.5" fill="var(--ink-muted)">FIRST: ${escapeHtml(Array.from(ff?.first?.[nt] || []).slice(0, 5).join(', '))}</text><text x="${p.x + 8}" y="${p.y + 57}" font-size="9.5" fill="var(--ink-muted)">FOLLOW: ${escapeHtml(Array.from(ff?.follow?.[nt] || []).slice(0, 5).join(', '))}</text>`;
+        });
+        svg += `</svg>`;
+        return `<div class="lr-dfa-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">Top-Down Automaton</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="lr-dfa-scroll">${svg}</div></div>`;
+      }
+
       function renderSyntaxResults(method, res) {
         // 1. Grammar & FIRST/FOLLOW
         const prodRows = res.grammar.productions.map((p, idx) => `
@@ -2345,11 +2432,9 @@
         } else if (method === 'op_prec') {
           syntaxDfaEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Operator Precedence</div><div class="empty-state-text">Operator Precedence uses a precedence relation matrix instead of an LR DFA. Check the <strong>Parsing Table</strong> tab.</div></div>`;
         } else {
-          // Top-down call / derivation graph summary
-          const edges = res.callEdges || Object.keys(res.ll1Table).map(nt => `${nt} -> ...`);
           syntaxDfaEl.innerHTML = `
-            <div class="status-banner"><span class="severity-tag">TOP-DOWN</span><span>Top-Down parsers use FIRST/FOLLOW predictive lookahead rather than an LR state DFA.</span></div>
-            <div style="padding: 14px;" class="mono-cell">${edges.map(e => `<div style="padding: 4px 0; border-bottom: 1px solid #EBEBEB;">${escapeHtml(e)}</div>`).join('')}</div>`;
+            <div class="status-banner"><span class="severity-tag">TOP-DOWN</span><span>Predictive automaton built from grammar expansions and FIRST/FOLLOW lookahead.</span></div>
+            ${renderTopDownAutomaton(res.grammar, res.ff)}`;
         }
 
         // 3. Parsing Table
