@@ -1318,6 +1318,23 @@
     .viz-btn { min-width: 25px; height: 24px; padding: 0 6px; color: var(--ink); background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 3px; cursor: pointer; font: 600 12px var(--font-mono); }
     .viz-btn:hover { color: #fff; background: var(--brand-blue); border-color: var(--brand-blue); }
     .viz-zoom-label { min-width: 42px; text-align: center; color: var(--ink-muted); font: 11px var(--font-mono); }
+    /* The textarea is the input layer; the highlighted <pre> underneath is the
+       visible syntax layer. Keep typed text invisible to avoid double-rendering. */
+    .editor-body .code-highlight { z-index: 0; }
+    .editor-body .code-textarea { z-index: 1; background: transparent !important; color: transparent !important; caret-color: #ffffff; text-shadow: none; }
+    .theme-actions { display: flex; align-items: center; gap: 8px; }
+    .theme-picker-label { color: var(--ink-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    .theme-select { min-width: 138px; padding: 5px 8px; }
+    [data-theme="monokai"] { --bg-base:#272822; --bg-canvas:#1e1f1c; --bg-sidebar:#2d2e27; --bg-panel:#272822; --bg-elevated:#3e3d32; --bg-hover:#49483e; --ink:#f8f8f2; --ink-soft:#d6d6c8; --ink-muted:#a6a69a; --border:#57584f; --border-subtle:#3b3c35; --border-strong:#a6e22e; --brand-blue:#66d9ef; --brand-purple:#ae81ff; --brand-green:#a6e22e; --brand-orange:#fd971f; }
+    [data-theme="dracula"] { --bg-base:#282a36; --bg-canvas:#21222c; --bg-sidebar:#242631; --bg-panel:#282a36; --bg-elevated:#44475a; --bg-hover:#3a3d4d; --ink:#f8f8f2; --ink-soft:#d7d7e8; --ink-muted:#a9adc1; --border:#505267; --border-subtle:#343746; --border-strong:#bd93f9; --brand-blue:#8be9fd; --brand-purple:#bd93f9; --brand-green:#50fa7b; --brand-orange:#ffb86c; }
+    [data-theme="solarized"] { --bg-base:#002b36; --bg-canvas:#00232b; --bg-sidebar:#073642; --bg-panel:#002b36; --bg-elevated:#174957; --bg-hover:#1d5664; --ink:#eee8d5; --ink-soft:#d7d0b9; --ink-muted:#93a1a1; --border:#315b63; --border-subtle:#19434c; --border-strong:#268bd2; --brand-blue:#268bd2; --brand-purple:#6c71c4; --brand-green:#859900; --brand-orange:#cb4b16; }
+    [data-theme="light"] .sidebar, [data-theme="light"] .sidebar-brand { background: var(--bg-sidebar); }
+    [data-theme="light"] .main-area, [data-theme="light"] .header-bar, [data-theme="light"] .editor-panel, [data-theme="light"] .tabs-panel, [data-theme="light"] .code-textarea, [data-theme="light"] .code-highlight { background: var(--bg-base); color: var(--ink); }
+    [data-theme="light"] .panel-titlebar, [data-theme="light"] .tab-bar { background: var(--bg-sidebar); }
+    [data-theme="light"] .code-textarea { caret-color: var(--ink); }
+    [data-theme="monokai"] .code-highlight .hl-keyword { color:#f92672; } [data-theme="monokai"] .code-highlight .hl-identifier { color:#a6e22e; } [data-theme="monokai"] .code-highlight .hl-number { color:#ae81ff; } [data-theme="monokai"] .code-highlight .hl-string { color:#e6db74; } [data-theme="monokai"] .code-highlight .hl-comment { color:#75715e; }
+    [data-theme="dracula"] .code-highlight .hl-keyword { color:#ff79c6; } [data-theme="dracula"] .code-highlight .hl-identifier { color:#8be9fd; } [data-theme="dracula"] .code-highlight .hl-number { color:#bd93f9; } [data-theme="dracula"] .code-highlight .hl-string { color:#f1fa8c; } [data-theme="dracula"] .code-highlight .hl-comment { color:#6272a4; }
+    [data-theme="solarized"] .code-highlight .hl-keyword { color:#859900; } [data-theme="solarized"] .code-highlight .hl-identifier { color:#268bd2; } [data-theme="solarized"] .code-highlight .hl-number { color:#d33682; } [data-theme="solarized"] .code-highlight .hl-string { color:#2aa198; } [data-theme="solarized"] .code-highlight .hl-comment { color:#586e75; }
   </style>
 </head>
 <body>
@@ -1397,10 +1414,16 @@
           </div>
           <p id="header-desc" class="header-desc">Tokenizes PunjabiLang source code into classified tokens for parser consumption.</p>
         </div>
-        <button id="theme-toggle-btn" class="btn btn-muted" type="button" aria-label="Toggle dark mode">
-          <span id="theme-icon" aria-hidden="true">☾</span>
-          <span id="theme-label">Dark Mode</span>
-        </button>
+        <div class="theme-actions">
+          <label class="theme-picker-label" for="theme-select">Theme</label>
+          <select id="theme-select" class="select-control theme-select" aria-label="Choose editor theme">
+            <option value="dark">VS Code Dark</option>
+            <option value="light">Clean Light</option>
+            <option value="monokai">Monokai</option>
+            <option value="dracula">Dracula</option>
+            <option value="solarized">Solarized Dark</option>
+          </select>
+        </div>
       </header>
 
       <!-- Workspace Content -->
@@ -2522,27 +2545,16 @@
       sampleSelect.innerHTML = EXAMPLES.map(ex => `<option value="${ex.id}">${escapeHtml(ex.title)}</option>`).join('');
 
       // Theme Toggle (Light / Dark Mode)
-      const themeToggleBtn = document.getElementById('theme-toggle-btn');
-      const themeIconEl = document.getElementById('theme-icon');
-      const themeLabelEl = document.getElementById('theme-label');
+      const themeSelectEl = document.getElementById('theme-select');
 
-      // Start in the VS Code-style dark workbench; the existing toggle still
-      // allows users to switch to the light palette when needed.
+      // Start in the VS Code-style dark workbench; users can switch themes from
+      // the theme selector above.
       document.documentElement.setAttribute('data-theme', 'dark');
-      themeIconEl.textContent = '☀';
-      themeLabelEl.textContent = 'Light Mode';
+      themeSelectEl.value = 'dark';
 
-      themeToggleBtn.addEventListener('click', () => {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        if (isDark) {
-          document.documentElement.removeAttribute('data-theme');
-          themeIconEl.textContent = '☾';
-          themeLabelEl.textContent = 'Dark Mode';
-        } else {
-          document.documentElement.setAttribute('data-theme', 'dark');
-          themeIconEl.textContent = '☀';
-          themeLabelEl.textContent = 'Light Mode';
-        }
+      themeSelectEl.addEventListener('change', () => {
+        const selectedTheme = themeSelectEl.value;
+        document.documentElement.setAttribute('data-theme', selectedTheme);
       });
 
       // Initialize
