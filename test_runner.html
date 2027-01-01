@@ -21,7 +21,9 @@
   <script src="src/lexer.js"></script>
   <script src="src/parser.js"></script>
   <script src="src/semantic.js"></script>
+  <script src="src/icg.js"></script>
   <script src="src/examples.js"></script>
+  <script src="tests/interpreters.js"></script>
   <script>
     (function () {
       const { runPunjabiLexer } = window.PunjabiLexer;
@@ -30,7 +32,47 @@
         mapTokensForParser, runRecursiveDescent, runLL1Parser, runLRParser, buildAST
       } = window.PunjabiParser;
       const { runSemanticAnalyzer } = window.PunjabiSemantic;
+      const { runICG } = window.PunjabiICG;
+      const { runAST, runTAC } = window.PunjabiTestInterpreters;
       const { EXAMPLES } = window.PunjabiExamples;
+
+      // Wraps statements in shuru..khatam and runs them through the phases.
+      const program = (...lines) => ['shuru', ...lines, 'khatam'].join('\n');
+      const PARSERS = {
+        'Recursive Descent': runRecursiveDescent,
+        'LL(1)': runLL1Parser,
+        'SLR(1)': (m) => runLRParser('slr1', m),
+        'CLR(1)': (m) => runLRParser('clr1', m),
+        'LALR(1)': (m) => runLRParser('lalr', m)
+      };
+      function parseWithAll(src) {
+        const mapped = mapTokensForParser(runPunjabiLexer(src).tokens);
+        return Object.entries(PARSERS).map(([name, parse]) => ({ name, ...parse(mapped) }));
+      }
+      function analyze(src) {
+        const ast = buildAST(runPunjabiLexer(src).tokens);
+        return { ast, sem: runSemanticAnalyzer(ast) };
+      }
+      function versions(icg) {
+        return {
+          'TAC': icg.tac, 'DAG': icg.dag.optimizedTac, 'constant folding': icg.constantFolding.optimizedTac,
+          'code motion': icg.loopOptimization.optimizedTac, 'unrolling': icg.loopUnrolling.unrolledTac, 'optimized': icg.finalTac
+        };
+      }
+      // Every version of the intermediate code must print what the program prints.
+      function checkOutput(src, expected, inputs) {
+        const { ast, sem } = analyze(src);
+        assert(sem.passed, `Semantic errors: ${sem.errors.map(e => e.message).join('; ')}`);
+        const icg = runICG(ast, sem);
+        const want = runAST(ast, inputs).join(' ');
+        if (expected !== undefined) assert(want === expected, `Program printed '${want}', expected '${expected}'`);
+        for (const [name, code] of Object.entries(versions(icg))) {
+          assert(code.every(i => !i.isJump || i.target !== null), `${name}: jump without target`);
+          const got = runTAC(code, icg.globals, inputs).join(' ');
+          assert(got === want, `${name} printed '${got}', expected '${want}'`);
+        }
+        return icg;
+      }
 
       const results = [];
       function test(name, fn) {
@@ -119,27 +161,145 @@
         assert(sem.errors.some(e => e.errorType === 'Type Mismatch (Array Index)'), 'Expected Type Mismatch (Array Index)');
       });
 
-      // 4. Regression Suite: All 22 Examples (3-Phase Compiler)
+      const SYNTAX_ERRORS = {
+        'nahin_ta without je': [['nahin_ta:', '    chhapo 1 mukya'], "unexpected 'nahin_ta'"],
+        'empty block': [['je (1 > 0):', 'chhapo 1 mukya'], 'expected an indented block'],
+        'unexpected indentation': [['ank x = 1 mukya', '    chhapo x mukya'], 'unexpected indentation'],
+        'uneven indentation': [['je (1 > 0):', '    chhapo 1 mukya', '  chhapo 2 mukya'], 'indentation does not match'],
+        'missing mukya': [['ank x = 1', 'chhapo x mukya'], "Line 2: missing 'mukya'"],
+        'karo without jadon_tak': [['karo:', '    chhapo 1 mukya'], 'jadon_tak']
+      };
+      for (const [name, [lines, message]] of Object.entries(SYNTAX_ERRORS)) {
+        test(`Syntax: every parser rejects ${name}`, () => {
+          for (const r of parseWithAll(program(...lines))) {
+            assert(!r.accepted, `${r.name} accepted it`);
+            assert(r.errorMsg.includes(message), `${r.name}: unexpected message '${r.errorMsg}'`);
+          }
+        });
+      }
+
+      test('Syntax: ate binds tighter than jan, and na tighter than ate', () => {
+        const { ast } = analyze(program('ank a = 1 mukya', 'je (a == 1 jan na a == 2 ate a == 3):', '    chhapo a mukya'));
+        const cond = ast.body[1].condition;
+        assert(cond.op === 'jan' && cond.right.op === 'ate' && cond.right.left.op === 'na', 'Wrong precedence');
+      });
+
+      const SEMANTIC_ERRORS = {
+        'Array Used As Value': ['ank a[3] mukya', 'ank x = a + 1 mukya'],
+        'Function Used As Value': ['kamm f():', '    vapasi 1 mukya', 'chhapo f mukya'],
+        'Undeclared Function': ['chhapo g(1) mukya'],
+        'Wrong Number Of Arguments': ['kamm f(ank a):', '    vapasi a mukya', 'chhapo f(1, 2) mukya'],
+        'Argument Type Mismatch': ['kamm f(ank a):', '    vapasi a mukya', 'chhapo f("x") mukya'],
+        'Function Returns No Value': ['kamm f():', '    chhapo 1 mukya', 'ank x = f() mukya'],
+        'Inconsistent Return Types': ['kamm f(ank a):', '    je (a > 0):', '        vapasi 1 mukya', '    vapasi "x" mukya'],
+        'Nested Function': ['je (1 > 0):', '    kamm f():', '        vapasi 1 mukya'],
+        'Type Mismatch (Logical)': ['ank x = 1 mukya', 'je (x):', '    chhapo x mukya'],
+        'Break Outside Loop': ['roko mukya'],
+        'Continue Outside Loop': ['chuno (1):', '    surat 1:', '        agla mukya'],
+        'Duplicate Case': ['chuno (1):', '    surat 1:', '        chhapo 1 mukya', '    surat 1:', '        chhapo 2 mukya'],
+        'Invalid Loop Range': ['har i vich 1.5 ton 3:', '    chhapo i mukya']
+      };
+      for (const [type, lines] of Object.entries(SEMANTIC_ERRORS)) {
+        test(`Semantic: reports ${type}`, () => {
+          const { sem } = analyze(program(...lines));
+          assert(!sem.passed, 'Expected semantic failure');
+          assert(sem.errors.some(e => e.errorType === type), `Got: ${sem.errors.map(e => e.errorType).join(', ')}`);
+        });
+      }
+
+      test('Semantic: warns when a function can end without vapasi', () => {
+        const { sem } = analyze(program('kamm f(ank a):', '    je (a > 0):', '        vapasi 1 mukya', 'kamm g():', '    chhapo 1 mukya'));
+        assert(sem.passed, 'Warnings must not stop compilation');
+        assert(['Missing Return', 'Function Without Return'].every(t => sem.errors.some(e => e.errorType === t)), 'Missing warning');
+      });
+
+      // 4. Intermediate Code Tests
+      const OUTPUT_TESTS = {
+        'call used before its definition, and recursion': ['120 5', ['chhapo f(5) mukya', 'kamm f(ank n):', '    je (n <= 1):', '        vapasi 1 mukya', '    vapasi n * f(n - 1) mukya', 'chhapo g(2, 3) mukya', 'kamm g(ank a, ank b):', '    vapasi a + b mukya']],
+        'call as a statement changes a global': ['1 2', ['ank n = 1 mukya', 'kamm badhao():', '    n = n + 1 mukya', 'chhapo n mukya', 'badhao() mukya', 'chhapo n mukya']],
+        'global is read before a later call changes it': ['11', ['ank n = 1 mukya', 'kamm f():', '    n = 5 mukya', '    vapasi 10 mukya', 'chhapo n + f() mukya']],
+        'har includes both ends and accepts tak': ['1 2 3 2 3', ['har i vich 1 ton 3 tak:', '    chhapo i mukya', 'har i vich 2 tak 3:', '    chhapo i mukya', 'har i vich 3 ton 2:', '    chhapo i mukya']],
+        'roko leaves only the inner loop': ['1 1 2 1', ['har i vich 1 ton 2:', '    chhapo i mukya', '    har j vich 1 ton 5:', '        je (j == 2):', '            roko mukya', '        chhapo j mukya']],
+        'agla inside chuno continues the loop': ['1 3', ['har i vich 1 ton 3:', '    chuno (i):', '        surat 2:', '            agla mukya', '        hor:', '            chhapo i mukya']],
+        'karo runs at least once': ['9', ['karo:', '    chhapo 9 mukya', 'jadon_tak (jhooth) mukya']],
+        'chuno with characters and negative numbers': ['1 2', ["akhar c = 'b' mukya", 'chuno (c):', "    surat 'a':", '        chhapo 0 mukya', "    surat 'b':", '        chhapo 1 mukya', 'chuno (-4):', '    surat -4:', '        chhapo 2 mukya']],
+        'an inner variable does not overwrite an outer one': ['2 1', ['ank x = 1 mukya', 'je (x == 1):', '    ank x = 2 mukya', '    chhapo x mukya', 'chhapo x mukya']],
+        'ank becomes dasham when mixed': ['2.5 3', ['dasham d = 5 mukya', 'chhapo d / 2 mukya', 'ank n = 7 mukya', 'chhapo n / 2 mukya']],
+        'user variables may be called t0 and total': ['3 3', ['ank t0 = 1 mukya', 'ank total = t0 + 2 mukya', 'chhapo total mukya', 'chhapo t0 + 2 mukya']],
+        'DAG: loop condition is recalculated': ['8', ['ank a = 1 mukya', 'ank b = 2 mukya', 'ank x = a + b mukya', 'jadon_tak (a + b < 10):', '    a = a + 1 mukya', 'chhapo a mukya']],
+        'DAG: array store invalidates an earlier read': ['0 5', ['ank a[2] mukya', 'ank i = 1 mukya', 'chhapo a[i] mukya', 'a[i] = 5 mukya', 'chhapo a[i] mukya']]
+      };
+      for (const [name, [expected, lines]] of Object.entries(OUTPUT_TESTS)) {
+        test(`ICG: ${name}`, () => {
+          const src = program(...lines);
+          parseWithAll(src).forEach(r => assert(r.accepted, `${r.name}: ${r.errorMsg}`));
+          checkOutput(src, expected);
+        });
+      }
+
+      test('ICG: quadruples, triples and indirect triples of a = b * -c + b * -c', () => {
+        const icg = checkOutput(program('ank b = 2 mukya', 'ank c = 3 mukya', 'ank a = b * -c + b * -c mukya'));
+        const quad = icg.quadruples.slice(2, 8).map(q => [q.op, q.arg1, q.arg2, q.result].join(' '));
+        assert(quad.join('|') === 'uminus c — t0|* b t0 t1|uminus c — t2|* b t2 t3|+ t1 t3 t4|= t4 — a', quad.join('|'));
+        const triple = icg.triples.slice(2, 8).map(t => [t.op, t.arg1, t.arg2].join(' '));
+        assert(triple.join('|') === 'uminus c —|* b (2)|uminus c —|* b (4)|+ (3) (5)|= a (6)', triple.join('|'));
+        assert(icg.indirectTriples.pointerTable.length === icg.triples.length, 'Pointer table size');
+        assert(icg.dag.commonSubexpressions.length === 2, 'Expected 2 common subexpressions');
+      });
+
+      test('ICG: triples keep user variables that start with t as names', () => {
+        const icg = checkOutput(program('ank total = 1 + 2 mukya', 'chhapo total mukya'));
+        assert(icg.triples.find(t => t.op === 'print').arg1 === 'total', 'total was replaced by a triple number');
+      });
+
+      test('ICG: triple jumps land on the first triple of their target', () => {
+        const icg = checkOutput(program('ank x = 3 mukya', 'jadon_tak (x > 0):', '    x = x - 1 mukya', 'chhapo x mukya'));
+        for (const ins of icg.tac.filter(i => i.isJump)) {
+          const t = icg.triples.filter(x => x.instrAddr === ins.index).pop();
+          const n = Number((t.op === 'goto' ? t.arg1 : t.arg2).slice(1, -1));
+          assert(icg.triples[n].instrAddr === ins.target && (n === 0 || icg.triples[n - 1].instrAddr !== ins.target), `Triple (${t.index}) jumps to (${n})`);
+        }
+      });
+
+      test('ICG: backpatching fills every list exactly once', () => {
+        const icg = checkOutput(EXAMPLES.find(e => e.id === 'for_range').code);
+        const patched = icg.backpatching.backpatchOps.flatMap(op => op.list).sort();
+        const jumps = icg.tac.filter(i => i.isJump).map(i => i.index).sort();
+        assert(patched.join() === jumps.join(), `Patched ${patched}, jumps ${jumps}`);
+        assert(icg.backpatching.originalIncomplete.every(i => !i.isJump || i.text.endsWith('goto _')), 'Target known too early');
+      });
+
+      test('ICG: loop-invariant code really moves out of the loop', () => {
+        const icg = checkOutput(EXAMPLES.find(e => e.id === 'loop_opt_unroll').code);
+        const code = icg.loopOptimization.optimizedTac.map(i => i.text.replace(/^\d+: /, ''));
+        assert(icg.loopOptimization.hoistedCount === 1, 'Expected one moved instruction');
+        assert(code.indexOf('t0 = base * scale') < code.findIndex(c => c.startsWith('if i < 6')), 'Still inside the loop');
+      });
+
+      test('ICG: unrolling runs leftover iterations first', () => {
+        const icg = checkOutput(program('ank s = 0 mukya', 'har i vich 1 ton 7:', '    s = s + i mukya', 'chhapo s mukya'), '28');
+        const [u] = icg.loopUnrolling.summaries;
+        assert(u && u.iterations === 7 && u.remainder === 1, 'Expected 7 iterations, remainder 1');
+      });
+
+      test('ICG: division by zero is not folded away', () => {
+        const icg = checkOutput(program('ank z = 0 mukya', 'chhapo 5 / z mukya'), 'ERROR division by zero');
+        assert(icg.constantFolding.changes.every(c => !c.folded), 'Folded a division by zero');
+      });
+
+      // 5. Regression Suite: all examples through all 4 phases
       const exampleReport = [];
-      assert(EXAMPLES.length >= 20, `Expected >= 20 examples, found ${EXAMPLES.length}`);
+      assert(EXAMPLES.length >= 28, `Expected >= 28 examples, found ${EXAMPLES.length}`);
 
       EXAMPLES.forEach((ex) => {
         const row = { id: ex.id, title: ex.title, concepts: ex.concepts.join(', '), status: 'FAIL', detail: '' };
-        test(`Example [${ex.id}]: passes Lexer -> LL(1) -> SLR(1) -> Semantic`, () => {
+        test(`Example [${ex.id}]: passes Lexer -> Parsers -> Semantic -> ICG`, () => {
           const lex = runPunjabiLexer(ex.code);
           assert(lex.summary.errors === 0, `Lexical errors: ${lex.errors.map(e => e.message).join('; ')}`);
-          const mapped = mapTokensForParser(lex.tokens);
-          const rd = runRecursiveDescent(mapped);
-          assert(rd.accepted, `Recursive Descent failed: ${rd.errorMsg}`);
-          const ll1 = runLL1Parser(mapped);
-          assert(ll1.accepted, `LL(1) failed: ${ll1.errorMsg}`);
-          const slr = runLRParser('slr1', mapped);
-          assert(slr.accepted, `SLR(1) failed: ${slr.errorMsg}`);
-          const ast = buildAST(lex.tokens, lex.lines);
-          const sem = runSemanticAnalyzer(ast);
-          assert(sem.passed, `Semantic errors: ${sem.errors.map(e => e.message).join('; ')}`);
+          parseWithAll(ex.code).forEach(r => assert(r.accepted, `${r.name} failed: ${r.errorMsg}`));
+          const icg = checkOutput(ex.code, undefined, [21]);
           row.status = 'PASS';
-          row.detail = `Tokens=${lex.tokens.length}, Symbols=${sem.symbolTable.length}`;
+          row.detail = `Tokens=${lex.tokens.length}, TAC=${icg.metrics.originalCount}, Optimized=${icg.metrics.finalCount}`;
         });
         exampleReport.push(row);
       });
@@ -173,7 +333,7 @@
       document.getElementById('details').innerHTML = `
         <h3>Unit, Integration &amp; Regression Tests</h3>
         <table><thead><tr><th>Test Case</th><th>Status</th><th>Error</th></tr></thead><tbody>${testRows}</tbody></table>
-        <h3>22 PunjabiLang Examples Validation</h3>
+        <h3>PunjabiLang Examples Validation</h3>
         <table><thead><tr><th>#</th><th>Example</th><th>Concepts</th><th>Status</th><th>Metrics</th></tr></thead><tbody>${exRows}</tbody></table>
       `;
 

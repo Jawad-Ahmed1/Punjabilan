@@ -2,8 +2,8 @@
  * PunjabiLang Phase 2: Syntax Analyzer & AST Builder
  * Preserves all Top-Down (Recursive Descent, LL(1)) and Bottom-Up
  * (Operator Precedence, LR(0), SLR(1), CLR(1), LALR(1)) parsers,
- * extended cleanly for arrays, >=/<=, %, akhar/sach_jhooth, nahin_ta_je,
- * pucho, and compound conditions (ate / jan).
+ * covering functions and calls, all loops (jadon_tak, karo, har), chuno,
+ * roko/agla, arrays, and full expressions (arithmetic, relational, ate/jan/na).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -21,8 +21,9 @@
   const LL1_GRAMMAR = {
     start: 'P',
     nonTerminals: [
-      'P', 'SL', 'S', 'S_decl', 'S_id', 'T', 'PL', 'PL2',
-      'C', 'C2', 'E', 'E2', 'M', 'M2', 'F', 'F_id', 'R'
+      'P', 'SL', 'S', 'B', 'S_decl', 'S_id', 'S_ret', 'S_else', 'S_range', 'S_tak', 'CASE', 'CL',
+      'K', 'T', 'PL', 'PL2', 'AL', 'AL2', 'E', 'E2', 'A', 'A2', 'N', 'C',
+      'C2', 'X', 'X2', 'M', 'M2', 'U', 'F', 'F_id', 'R'
     ],
     productions: [
       { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
@@ -35,12 +36,17 @@
       { lhs: 'S', rhs: ['id', 'S_id'] },
       { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
       { lhs: 'S', rhs: ['pucho', 'id', 'mukya'] },
-      { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
-      { lhs: 'S', rhs: ['je', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['nahin_ta_je', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['nahin_ta', ':'] },
-      { lhs: 'S', rhs: ['jadon_tak', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
+      { lhs: 'S', rhs: ['vapasi', 'S_ret'] },
+      { lhs: 'S', rhs: ['roko', 'mukya'] },
+      { lhs: 'S', rhs: ['agla', 'mukya'] },
+      { lhs: 'S', rhs: ['je', '(', 'E', ')', ':', 'B', 'S_else'] },
+      { lhs: 'S', rhs: ['jadon_tak', '(', 'E', ')', ':', 'B'] },
+      { lhs: 'S', rhs: ['karo', ':', 'B', 'jadon_tak', '(', 'E', ')', 'mukya'] },
+      { lhs: 'S', rhs: ['har', 'id', 'vich', 'E', 'S_range', ':', 'B'] },
+      { lhs: 'S', rhs: ['chuno', '(', 'E', ')', ':', 'INDENT', 'CASE', 'CL', 'DEDENT'] },
+      { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':', 'B'] },
+
+      { lhs: 'B', rhs: ['INDENT', 'S', 'SL', 'DEDENT'] },
 
       { lhs: 'S_decl', rhs: ['=', 'E', 'mukya'] },
       { lhs: 'S_decl', rhs: ['[', 'num', ']', 'mukya'] },
@@ -48,6 +54,28 @@
 
       { lhs: 'S_id', rhs: ['=', 'E', 'mukya'] },
       { lhs: 'S_id', rhs: ['[', 'E', ']', '=', 'E', 'mukya'] },
+      { lhs: 'S_id', rhs: ['(', 'AL', ')', 'mukya'] },
+
+      { lhs: 'S_ret', rhs: ['E', 'mukya'] },
+      { lhs: 'S_ret', rhs: ['mukya'] },
+
+      { lhs: 'S_else', rhs: ['nahin_ta_je', '(', 'E', ')', ':', 'B', 'S_else'] },
+      { lhs: 'S_else', rhs: ['nahin_ta', ':', 'B'] },
+      { lhs: 'S_else', rhs: [EPS] },
+
+      { lhs: 'S_range', rhs: ['ton', 'E', 'S_tak'] },
+      { lhs: 'S_range', rhs: ['tak', 'E'] },
+      { lhs: 'S_range', rhs: [EPS] },
+      { lhs: 'S_tak', rhs: ['tak'] },
+      { lhs: 'S_tak', rhs: [EPS] },
+
+      { lhs: 'CASE', rhs: ['surat', 'K', ':', 'B'] },
+      { lhs: 'CL', rhs: ['CASE', 'CL'] },
+      { lhs: 'CL', rhs: ['hor', ':', 'B'] },
+      { lhs: 'CL', rhs: [EPS] },
+      { lhs: 'K', rhs: ['num'] },
+      { lhs: 'K', rhs: ['-', 'num'] },
+      { lhs: 'K', rhs: ['chr'] },
 
       { lhs: 'T', rhs: ['ank'] },
       { lhs: 'T', rhs: ['dasham'] },
@@ -60,21 +88,34 @@
       { lhs: 'PL2', rhs: [',', 'T', 'id', 'PL2'] },
       { lhs: 'PL2', rhs: [EPS] },
 
-      { lhs: 'C', rhs: ['E', 'R', 'E', 'C2'] },
-      { lhs: 'C2', rhs: ['ate', 'E', 'R', 'E', 'C2'] },
-      { lhs: 'C2', rhs: ['jan', 'E', 'R', 'E', 'C2'] },
+      { lhs: 'AL', rhs: ['E', 'AL2'] },
+      { lhs: 'AL', rhs: [EPS] },
+      { lhs: 'AL2', rhs: [',', 'E', 'AL2'] },
+      { lhs: 'AL2', rhs: [EPS] },
+
+      { lhs: 'E', rhs: ['A', 'E2'] },
+      { lhs: 'E2', rhs: ['jan', 'A', 'E2'] },
+      { lhs: 'E2', rhs: [EPS] },
+      { lhs: 'A', rhs: ['N', 'A2'] },
+      { lhs: 'A2', rhs: ['ate', 'N', 'A2'] },
+      { lhs: 'A2', rhs: [EPS] },
+      { lhs: 'N', rhs: ['na', 'N'] },
+      { lhs: 'N', rhs: ['C'] },
+      { lhs: 'C', rhs: ['X', 'C2'] },
+      { lhs: 'C2', rhs: ['R', 'X'] },
       { lhs: 'C2', rhs: [EPS] },
 
-      { lhs: 'E', rhs: ['M', 'E2'] },
-      { lhs: 'E2', rhs: ['+', 'M', 'E2'] },
-      { lhs: 'E2', rhs: ['-', 'M', 'E2'] },
-      { lhs: 'E2', rhs: [EPS] },
-
-      { lhs: 'M', rhs: ['F', 'M2'] },
-      { lhs: 'M2', rhs: ['*', 'F', 'M2'] },
-      { lhs: 'M2', rhs: ['/', 'F', 'M2'] },
-      { lhs: 'M2', rhs: ['%', 'F', 'M2'] },
+      { lhs: 'X', rhs: ['M', 'X2'] },
+      { lhs: 'X2', rhs: ['+', 'M', 'X2'] },
+      { lhs: 'X2', rhs: ['-', 'M', 'X2'] },
+      { lhs: 'X2', rhs: [EPS] },
+      { lhs: 'M', rhs: ['U', 'M2'] },
+      { lhs: 'M2', rhs: ['*', 'U', 'M2'] },
+      { lhs: 'M2', rhs: ['/', 'U', 'M2'] },
+      { lhs: 'M2', rhs: ['%', 'U', 'M2'] },
       { lhs: 'M2', rhs: [EPS] },
+      { lhs: 'U', rhs: ['-', 'U'] },
+      { lhs: 'U', rhs: ['F'] },
 
       { lhs: 'F', rhs: ['(', 'E', ')'] },
       { lhs: 'F', rhs: ['id', 'F_id'] },
@@ -83,8 +124,8 @@
       { lhs: 'F', rhs: ['chr'] },
       { lhs: 'F', rhs: ['sach'] },
       { lhs: 'F', rhs: ['jhooth'] },
-
       { lhs: 'F_id', rhs: ['[', 'E', ']'] },
+      { lhs: 'F_id', rhs: ['(', 'AL', ')'] },
       { lhs: 'F_id', rhs: [EPS] },
 
       { lhs: 'R', rhs: ['>'] },
@@ -99,10 +140,14 @@
   // Grammar 2: Bottom-Up LR Grammar (left-recursive, clean for LR(0)/SLR(1)/CLR(1)/LALR(1))
   const LR_GRAMMAR = {
     start: "P'",
-    nonTerminals: ["P'", 'P', 'SL', 'S', 'T', 'PL', 'C', 'B', 'E', 'M', 'F', 'R'],
+    nonTerminals: [
+      "P'", 'P', 'SL', 'S', 'IF', 'B', 'RG', 'CL', 'CASE', 'K', 'T', 'PL',
+      'AL', 'E', 'A', 'N', 'C', 'X', 'M', 'U', 'F', 'R'
+    ],
     productions: [
       { lhs: "P'", rhs: ['P'] },
       { lhs: 'P', rhs: ['shuru', 'SL', 'khatam'] },
+      { lhs: 'P', rhs: ['shuru', 'khatam'] },
       { lhs: 'P', rhs: ['S'] },
       { lhs: 'SL', rhs: ['SL', 'S'] },
       { lhs: 'SL', rhs: ['S'] },
@@ -113,16 +158,39 @@
       { lhs: 'S', rhs: ['chal', 'T', 'id', '=', 'E', 'mukya'] },
       { lhs: 'S', rhs: ['chal', 'T', 'id', '[', 'num', ']', 'mukya'] },
       { lhs: 'S', rhs: ['chal', 'T', 'id', 'mukya'] },
-      { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
-      { lhs: 'S', rhs: ['pucho', 'id', 'mukya'] },
       { lhs: 'S', rhs: ['id', '=', 'E', 'mukya'] },
       { lhs: 'S', rhs: ['id', '[', 'E', ']', '=', 'E', 'mukya'] },
+      { lhs: 'S', rhs: ['id', '(', 'AL', ')', 'mukya'] },
+      { lhs: 'S', rhs: ['id', '(', ')', 'mukya'] },
+      { lhs: 'S', rhs: ['chhapo', 'E', 'mukya'] },
+      { lhs: 'S', rhs: ['pucho', 'id', 'mukya'] },
       { lhs: 'S', rhs: ['vapasi', 'E', 'mukya'] },
-      { lhs: 'S', rhs: ['je', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['nahin_ta_je', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['nahin_ta', ':'] },
-      { lhs: 'S', rhs: ['jadon_tak', '(', 'C', ')', ':'] },
-      { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':'] },
+      { lhs: 'S', rhs: ['vapasi', 'mukya'] },
+      { lhs: 'S', rhs: ['roko', 'mukya'] },
+      { lhs: 'S', rhs: ['agla', 'mukya'] },
+      { lhs: 'S', rhs: ['IF'] },
+      { lhs: 'S', rhs: ['IF', 'nahin_ta', ':', 'B'] },
+      { lhs: 'S', rhs: ['jadon_tak', '(', 'E', ')', ':', 'B'] },
+      { lhs: 'S', rhs: ['karo', ':', 'B', 'jadon_tak', '(', 'E', ')', 'mukya'] },
+      { lhs: 'S', rhs: ['har', 'id', 'vich', 'RG', ':', 'B'] },
+      { lhs: 'S', rhs: ['chuno', '(', 'E', ')', ':', 'INDENT', 'CL', 'DEDENT'] },
+      { lhs: 'S', rhs: ['chuno', '(', 'E', ')', ':', 'INDENT', 'CL', 'hor', ':', 'B', 'DEDENT'] },
+      { lhs: 'S', rhs: ['kamm', 'id', '(', 'PL', ')', ':', 'B'] },
+      { lhs: 'S', rhs: ['kamm', 'id', '(', ')', ':', 'B'] },
+
+      { lhs: 'IF', rhs: ['je', '(', 'E', ')', ':', 'B'] },
+      { lhs: 'IF', rhs: ['IF', 'nahin_ta_je', '(', 'E', ')', ':', 'B'] },
+      { lhs: 'B', rhs: ['INDENT', 'SL', 'DEDENT'] },
+      { lhs: 'RG', rhs: ['E'] },
+      { lhs: 'RG', rhs: ['E', 'ton', 'E'] },
+      { lhs: 'RG', rhs: ['E', 'ton', 'E', 'tak'] },
+      { lhs: 'RG', rhs: ['E', 'tak', 'E'] },
+      { lhs: 'CL', rhs: ['CL', 'CASE'] },
+      { lhs: 'CL', rhs: ['CASE'] },
+      { lhs: 'CASE', rhs: ['surat', 'K', ':', 'B'] },
+      { lhs: 'K', rhs: ['num'] },
+      { lhs: 'K', rhs: ['-', 'num'] },
+      { lhs: 'K', rhs: ['chr'] },
 
       { lhs: 'T', rhs: ['ank'] },
       { lhs: 'T', rhs: ['dasham'] },
@@ -132,24 +200,33 @@
 
       { lhs: 'PL', rhs: ['PL', ',', 'T', 'id'] },
       { lhs: 'PL', rhs: ['T', 'id'] },
+      { lhs: 'AL', rhs: ['AL', ',', 'E'] },
+      { lhs: 'AL', rhs: ['E'] },
 
-      { lhs: 'C', rhs: ['C', 'ate', 'B'] },
-      { lhs: 'C', rhs: ['C', 'jan', 'B'] },
-      { lhs: 'C', rhs: ['B'] },
-      { lhs: 'B', rhs: ['E', 'R', 'E'] },
+      { lhs: 'E', rhs: ['E', 'jan', 'A'] },
+      { lhs: 'E', rhs: ['A'] },
+      { lhs: 'A', rhs: ['A', 'ate', 'N'] },
+      { lhs: 'A', rhs: ['N'] },
+      { lhs: 'N', rhs: ['na', 'N'] },
+      { lhs: 'N', rhs: ['C'] },
+      { lhs: 'C', rhs: ['X', 'R', 'X'] },
+      { lhs: 'C', rhs: ['X'] },
 
-      { lhs: 'E', rhs: ['E', '+', 'M'] },
-      { lhs: 'E', rhs: ['E', '-', 'M'] },
-      { lhs: 'E', rhs: ['M'] },
-
-      { lhs: 'M', rhs: ['M', '*', 'F'] },
-      { lhs: 'M', rhs: ['M', '/', 'F'] },
-      { lhs: 'M', rhs: ['M', '%', 'F'] },
-      { lhs: 'M', rhs: ['F'] },
+      { lhs: 'X', rhs: ['X', '+', 'M'] },
+      { lhs: 'X', rhs: ['X', '-', 'M'] },
+      { lhs: 'X', rhs: ['M'] },
+      { lhs: 'M', rhs: ['M', '*', 'U'] },
+      { lhs: 'M', rhs: ['M', '/', 'U'] },
+      { lhs: 'M', rhs: ['M', '%', 'U'] },
+      { lhs: 'M', rhs: ['U'] },
+      { lhs: 'U', rhs: ['-', 'U'] },
+      { lhs: 'U', rhs: ['F'] },
 
       { lhs: 'F', rhs: ['(', 'E', ')'] },
       { lhs: 'F', rhs: ['id'] },
       { lhs: 'F', rhs: ['id', '[', 'E', ']'] },
+      { lhs: 'F', rhs: ['id', '(', 'AL', ')'] },
+      { lhs: 'F', rhs: ['id', '(', ')'] },
       { lhs: 'F', rhs: ['num'] },
       { lhs: 'F', rhs: ['str'] },
       { lhs: 'F', rhs: ['chr'] },
@@ -165,16 +242,75 @@
     ]
   };
 
+  // INDENT / DEDENT are layout tokens: PunjabiLang blocks are marked by
+  // indentation, so mapTokensForParser() inserts them before parsing. Every
+  // parser therefore sees real block structure.
+  function insertLayoutTokens(mapped) {
+    const out = [];
+    let levels = null; // stack of open indentation columns; levels[0] is the program level
+    let prev = null;
+    const layout = (terminal, tok) => out.push({
+      terminal, lexeme: terminal, type: 'LAYOUT', line: tok.line, column: tok.column
+    });
+
+    for (const tok of mapped) {
+      const startsStatement = !prev ||
+        (tok.line !== prev.line && ['shuru', 'mukya', ':'].includes(prev.terminal));
+      if (tok.terminal === 'khatam') {
+        while (levels && levels.length > 1) { levels.pop(); layout('DEDENT', tok); }
+      } else if (startsStatement && tok.terminal !== 'shuru') {
+        if (!levels) {
+          levels = [tok.column];
+        } else if (tok.column > levels[levels.length - 1]) {
+          levels.push(tok.column);
+          layout('INDENT', tok);
+        } else {
+          while (levels.length > 1 && tok.column < levels[levels.length - 1]) {
+            levels.pop();
+            layout('DEDENT', tok);
+          }
+          if (tok.column !== levels[levels.length - 1]) layout('BAD_INDENT', tok);
+        }
+      }
+      out.push(tok);
+      prev = tok;
+    }
+    while (levels && levels.length > 1) { levels.pop(); layout('DEDENT', prev); }
+    return out;
+  }
+
   function mapTokensForParser(tokens) {
-    return tokens.map((tok) => {
+    return insertLayoutTokens(tokens.map((tok) => {
       let terminal = tok.lexeme;
       if (tok.type === 'IDENTIFIER') terminal = 'id';
       else if (tok.type === 'NUMBER') terminal = 'num';
       else if (tok.type === 'STRING') terminal = 'str';
       else if (tok.type === 'CHAR') terminal = 'chr';
       return { terminal, lexeme: tok.lexeme, type: tok.type, line: tok.line, column: tok.column };
-    });
+    }));
   }
+
+  // One readable message shared by all parsers.
+  function describeSyntaxError(input, ip, expected) {
+    const cur = input[ip];
+    const prev = input[ip - 1];
+    const where = cur.line || (prev && prev.line) || 1;
+    if (cur.terminal === 'BAD_INDENT') return `Line ${where}: indentation does not match any open block`;
+    if (expected.length === 1 && expected[0] === 'INDENT') {
+      return `Line ${prev ? prev.line : where}: expected an indented block on the next line after ':'`;
+    }
+    if (cur.terminal === 'INDENT') return `Line ${where}: unexpected indentation`;
+    if (expected.includes('mukya') && prev && cur.line !== prev.line) {
+      return `Line ${prev.line}: missing 'mukya' at the end of the statement`;
+    }
+    const found = cur.terminal === EOF ? 'end of program'
+      : cur.terminal === 'DEDENT' ? 'end of block' : `'${cur.lexeme}'`;
+    const names = { id: 'identifier', num: 'number', str: 'string', chr: 'character', INDENT: 'indented block', DEDENT: 'end of block', [EOF]: 'end of program' };
+    const list = expected.slice(0, 8).map(t => names[t] || `'${t}'`).join(', ');
+    return `Line ${where}: unexpected ${found}${list ? `; expected ${list}${expected.length > 8 ? ', ...' : ''}` : ''}`;
+  }
+
+  const MAX_PARSE_STEPS = 50000;
 
   function computeFirstAndFollow(grammar) {
     const ntSet = new Set(grammar.nonTerminals);
@@ -299,7 +435,7 @@
     let errorMsg = null;
     let guard = 0;
 
-    while (stack.length > 0 && guard++ < 4000) {
+    while (stack.length > 0 && guard++ < MAX_PARSE_STEPS) {
       const top = stack[stack.length - 1];
       const topNode = nodeStack[nodeStack.length - 1];
       const cur = input[ip];
@@ -321,7 +457,7 @@
       } else if (ff.ntSet.has(top)) {
         const pIdx = table[top] ? table[top][cur.terminal] : undefined;
         if (pIdx === undefined) {
-          errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at line ${cur.line || '?'} while expanding ${top}`;
+          errorMsg = describeSyntaxError(input, ip, Object.keys(table[top] || {}));
           steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
           break;
         }
@@ -346,7 +482,7 @@
           }
         }
       } else {
-        errorMsg = `Syntax error at line ${cur.line || '?'}: expected '${top}', found '${cur.lexeme}'`;
+        errorMsg = describeSyntaxError(input, ip, [top]);
         steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
         break;
       }
@@ -388,7 +524,7 @@
 
       if (pIdx === undefined) {
         accepted = false;
-        errorMsg = `Recursive Descent failed in ${nt}() on '${cur.lexeme}' (${cur.terminal}) at line ${cur.line || '?'}`;
+        errorMsg = describeSyntaxError(input, ip, Object.keys(table[nt] || {}));
         steps.push({ step: steps.length + 1, stack: `${nt}()`, input: restStr, action: `ERROR: ${errorMsg}` });
         return { label: nt, children: [] };
       }
@@ -424,7 +560,7 @@
             ip++;
           } else {
             accepted = false;
-            errorMsg = `Expected '${sym}' in ${nt}(), found '${tok.lexeme}' at line ${tok.line || '?'}`;
+            errorMsg = describeSyntaxError(input, ip, [sym]);
             steps.push({ step: steps.length + 1, stack: `${nt}()`, input: input.slice(ip).map(x => x.terminal).join(' '), action: `ERROR: ${errorMsg}` });
             break;
           }
@@ -436,7 +572,7 @@
     const tree = parseNT(grammar.start, null);
     if (accepted && peek().terminal !== EOF) {
       accepted = false;
-      errorMsg = `Trailing unparsed token '${peek().lexeme}' at line ${peek().line || '?'}`;
+      errorMsg = describeSyntaxError(input, ip, [EOF]);
     } else if (accepted) {
       steps.push({ step: steps.length + 1, stack: 'return', input: EOF, action: 'ACCEPT (Leftmost Derivation complete)' });
     }
@@ -464,42 +600,45 @@
       { lhs: 'E', rhs: ['E', '-', 'E'] },
       { lhs: 'E', rhs: ['E', '*', 'E'] },
       { lhs: 'E', rhs: ['E', '/', 'E'] },
+      { lhs: 'E', rhs: ['E', '%', 'E'] },
       { lhs: 'E', rhs: ['(', 'E', ')'] },
       { lhs: 'E', rhs: ['id'] }
     ]
   };
 
-  const OP_PREC_SYMBOLS = ['id', '+', '-', '*', '/', '(', ')', '$'];
+  const OP_PREC_SYMBOLS = ['id', '+', '-', '*', '/', '%', '(', ')', '$'];
   const OP_PREC_TABLE = {
-    id:  { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
-    '+': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
-    '-': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '(': '<·', ')': '·>', '$': '·>' },
-    '*': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
-    '/': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '<·', ')': '·>', '$': '·>' },
-    '(': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '=',  '$': '—' },
-    ')': { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '(': '—',  ')': '·>', '$': '·>' },
-    '$': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '(': '<·', ')': '—',  '$': 'ACC' }
+    id:  { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '%': '·>', '(': '—',  ')': '·>', '$': '·>' },
+    '+': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '%': '<·', '(': '<·', ')': '·>', '$': '·>' },
+    '-': { id: '<·', '+': '·>', '-': '·>', '*': '<·', '/': '<·', '%': '<·', '(': '<·', ')': '·>', '$': '·>' },
+    '*': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '%': '·>', '(': '<·', ')': '·>', '$': '·>' },
+    '/': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '%': '·>', '(': '<·', ')': '·>', '$': '·>' },
+    '%': { id: '<·', '+': '·>', '-': '·>', '*': '·>', '/': '·>', '%': '·>', '(': '<·', ')': '·>', '$': '·>' },
+    '(': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '%': '<·', '(': '<·', ')': '=',  '$': '—' },
+    ')': { id: '—',  '+': '·>', '-': '·>', '*': '·>', '/': '·>', '%': '·>', '(': '—',  ')': '·>', '$': '·>' },
+    '$': { id: '<·', '+': '<·', '-': '<·', '*': '<·', '/': '<·', '%': '<·', '(': '<·', ')': '—',  '$': 'ACC' }
   };
 
+  // This parser handles arithmetic only, so it demonstrates the first
+  // assignment whose right-hand side is made entirely of supported tokens.
   function extractExpressionTokens(mappedTokens) {
-    const opTerms = new Set(['id', 'num', '+', '-', '*', '/', '(', ')']);
-    const eqIdx = mappedTokens.findIndex(t => t.terminal === '=');
-    const startIdx = eqIdx !== -1 ? eqIdx + 1 : 0;
-    const expr = [];
-    for (let i = startIdx; i < mappedTokens.length; i++) {
-      const t = mappedTokens[i];
-      if (t.terminal === 'mukya' || t.terminal === 'khatam' || t.terminal === ':') break;
-      if (opTerms.has(t.terminal)) {
-        expr.push({
-          terminal: t.terminal === 'num' ? 'id' : t.terminal,
-          lexeme: t.lexeme
-        });
+    const opTerms = new Set(['id', 'num', '+', '-', '*', '/', '%', '(', ')']);
+    for (let i = 0; i < mappedTokens.length; i++) {
+      if (mappedTokens[i].terminal !== '=') continue;
+      const expr = [];
+      let j = i + 1;
+      while (j < mappedTokens.length && mappedTokens[j].terminal !== 'mukya') expr.push(mappedTokens[j++]);
+      const supported = expr.length > 0 && expr.every((t, k) => {
+        const before = k > 0 ? expr[k - 1].terminal : null;
+        const isCall = t.terminal === '(' && before === 'id';
+        const isUnary = t.terminal === '-' && !['id', 'num', ')'].includes(before);
+        return opTerms.has(t.terminal) && !isCall && !isUnary;
+      });
+      if (supported) {
+        return expr.map(t => ({ terminal: t.terminal === 'num' ? 'id' : t.terminal, lexeme: t.lexeme }));
       }
     }
-    if (expr.length === 0) {
-      return [{ terminal: 'id', lexeme: 'x' }, { terminal: '+', lexeme: '+' }, { terminal: 'id', lexeme: '10' }];
-    }
-    return expr;
+    return [{ terminal: 'id', lexeme: 'x' }, { terminal: '+', lexeme: '+' }, { terminal: 'id', lexeme: '10' }];
   }
 
   function runOperatorPrecedence(mappedTokens) {
@@ -552,7 +691,7 @@
         } else if (
           stack.length >= 4 &&
           stack[stack.length - 1].sym === 'E' &&
-          ['+', '-', '*', '/'].includes(stack[stack.length - 2].sym) &&
+          ['+', '-', '*', '/', '%'].includes(stack[stack.length - 2].sym) &&
           stack[stack.length - 3].sym === 'E'
         ) {
           const right = stack.pop();
@@ -806,10 +945,14 @@
     return { automaton, action, gotoTable, allTerminals, conflicts };
   }
 
+  // The grammar never changes, so each LR table is built once.
+  const lrTableCache = {};
+
   function runLRParser(method, mappedTokens) {
     const grammar = LR_GRAMMAR;
     const ff = computeFirstAndFollow(grammar);
-    const lrData = buildLRTable(method, grammar, ff);
+    if (!lrTableCache[method]) lrTableCache[method] = buildLRTable(method, grammar, ff);
+    const lrData = lrTableCache[method];
 
     const input = [...mappedTokens, { terminal: EOF, lexeme: EOF }];
     const stateStack = [0];
@@ -820,7 +963,7 @@
     let errorMsg = null;
     let guard = 0;
 
-    while (guard++ < 4000) {
+    while (guard++ < MAX_PARSE_STEPS) {
       const curState = stateStack[stateStack.length - 1];
       const cur = input[ip];
       const cell = lrData.action[curState][cur.terminal];
@@ -828,7 +971,7 @@
       const inputStr = input.slice(ip).map(x => x.terminal).join(' ');
 
       if (!cell) {
-        errorMsg = `Unexpected token '${cur.lexeme}' (${cur.terminal}) at line ${cur.line || '?'} in state I${curState}`;
+        errorMsg = describeSyntaxError(input, ip, Object.keys(lrData.action[curState]));
         steps.push({ step: steps.length + 1, stack: stackStr, input: inputStr, action: `ERROR: ${errorMsg}` });
         break;
       }
@@ -889,359 +1032,297 @@
   }
 
   // =========================================================================
-  // Structured AST Builder (with indentation-based block nesting)
+  // Structured AST Builder (recursive descent over the same layout tokens)
   // =========================================================================
   const DATA_TYPES_SET = new Set(['ank', 'dasham', 'likhat', 'akhar', 'sach_jhooth']);
+  const REL_OPS_SET = new Set(['>', '<', '>=', '<=', '!=', '==']);
 
-  function parseExpressionTokens(toks) {
-    let idx = 0;
-    function peek() { return toks[idx]; }
-    function consume() { return toks[idx++]; }
+  // Call this only after a parser has accepted the program; it throws on
+  // source that does not match the grammar.
+  function buildAST(tokens) {
+    const toks = mapTokensForParser(tokens);
+    let pos = 0;
 
-    function parseExpr() {
-      let left = parseTerm();
-      while (peek() && (peek().lexeme === '+' || peek().lexeme === '-')) {
-        const op = consume();
-        const right = parseTerm();
-        left = { kind: 'BinaryExpr', op: op.lexeme, left, right, line: op.line };
+    const at = (terminal, ahead) => {
+      const t = toks[pos + (ahead || 0)];
+      return Boolean(t) && t.terminal === terminal;
+    };
+    function next() { return toks[pos++]; }
+    function accept(terminal) { return at(terminal) ? next() : null; }
+    function expect(terminal) {
+      if (at(terminal)) return next();
+      throw new Error(describeSyntaxError([...toks, { terminal: EOF, lexeme: EOF }], Math.min(pos, toks.length), [terminal]));
+    }
+
+    // Expressions, lowest to highest precedence:
+    // jan < ate < na < relational < + - < * / % < unary -
+    function leftAssoc(ops, kind, operand) {
+      let left = operand();
+      while (toks[pos] && ops.includes(toks[pos].terminal)) {
+        const op = next();
+        left = { kind, op: op.lexeme, left, right: operand(), line: op.line };
       }
       return left;
     }
-
-    function parseTerm() {
-      let left = parseFactor();
-      while (peek() && (peek().lexeme === '*' || peek().lexeme === '/' || peek().lexeme === '%')) {
-        const op = consume();
-        const right = parseFactor();
-        left = { kind: 'BinaryExpr', op: op.lexeme, left, right, line: op.line };
-      }
-      return left;
+    function parseExpr() { return leftAssoc(['jan'], 'LogicalExpr', parseAnd); }
+    function parseAnd() { return leftAssoc(['ate'], 'LogicalExpr', parseNot); }
+    function parseNot() {
+      const op = accept('na');
+      return op ? { kind: 'UnaryExpr', op: 'na', operand: parseNot(), line: op.line } : parseRelation();
     }
-
+    function parseRelation() {
+      const left = parseSum();
+      if (!toks[pos] || !REL_OPS_SET.has(toks[pos].terminal)) return left;
+      const op = next();
+      return { kind: 'RelExpr', op: op.lexeme, left, right: parseSum(), line: op.line };
+    }
+    function parseSum() { return leftAssoc(['+', '-'], 'BinaryExpr', parseProduct); }
+    function parseProduct() { return leftAssoc(['*', '/', '%'], 'BinaryExpr', parseUnary); }
+    function parseUnary() {
+      const op = accept('-');
+      if (!op) return parseFactor();
+      if (at('num')) return numberLiteral(next(), '-');
+      return { kind: 'UnaryExpr', op: '-', operand: parseUnary(), line: op.line };
+    }
+    function numberLiteral(tok, sign) {
+      const raw = (sign || '') + tok.lexeme;
+      return { kind: 'Literal', literalType: raw.includes('.') ? 'dasham' : 'ank', value: Number(raw), raw, line: tok.line };
+    }
     function parseFactor() {
-      const tok = peek();
-      if (!tok) return { kind: 'Literal', literalType: 'ank', value: 0, raw: '0', line: 0 };
-      if (tok.lexeme === '(') {
-        consume();
+      if (accept('(')) {
         const inner = parseExpr();
-        if (peek() && peek().lexeme === ')') consume();
+        expect(')');
         return inner;
       }
-      if (tok.type === 'NUMBER') {
-        consume();
-        const isFloat = tok.lexeme.includes('.');
-        return {
-          kind: 'Literal',
-          literalType: isFloat ? 'dasham' : 'ank',
-          value: isFloat ? parseFloat(tok.lexeme) : parseInt(tok.lexeme, 10),
-          raw: tok.lexeme,
-          line: tok.line
-        };
+      if (at('num')) return numberLiteral(next());
+      if (at('str')) { const t = next(); return { kind: 'Literal', literalType: 'likhat', value: t.lexeme, raw: t.lexeme, line: t.line }; }
+      if (at('chr')) { const t = next(); return { kind: 'Literal', literalType: 'akhar', value: t.lexeme, raw: t.lexeme, line: t.line }; }
+      if (at('sach') || at('jhooth')) {
+        const t = next();
+        return { kind: 'Literal', literalType: 'sach_jhooth', value: t.lexeme === 'sach', raw: t.lexeme, line: t.line };
       }
-      if (tok.type === 'STRING') {
-        consume();
-        return { kind: 'Literal', literalType: 'likhat', value: tok.lexeme, raw: tok.lexeme, line: tok.line };
+      const id = expect('id');
+      if (at('(')) return parseCall(id);
+      if (accept('[')) {
+        const index = parseExpr();
+        expect(']');
+        return { kind: 'ArrayAccess', name: id.lexeme, index, line: id.line };
       }
-      if (tok.type === 'CHAR') {
-        consume();
-        return { kind: 'Literal', literalType: 'akhar', value: tok.lexeme, raw: tok.lexeme, line: tok.line };
+      return { kind: 'Identifier', name: id.lexeme, line: id.line };
+    }
+    function parseCall(id) {
+      const args = [];
+      expect('(');
+      if (!at(')')) {
+        do { args.push(parseExpr()); } while (accept(','));
       }
-      if (tok.lexeme === 'sach' || tok.lexeme === 'jhooth') {
-        consume();
-        return { kind: 'Literal', literalType: 'sach_jhooth', value: tok.lexeme === 'sach', raw: tok.lexeme, line: tok.line };
-      }
-      if (tok.type === 'IDENTIFIER') {
-        consume();
-        if (peek() && peek().lexeme === '[') {
-          consume();
-          const indexExpr = parseExpr();
-          if (peek() && peek().lexeme === ']') consume();
-          return { kind: 'ArrayAccess', name: tok.lexeme, index: indexExpr, line: tok.line };
-        }
-        return { kind: 'Identifier', name: tok.lexeme, line: tok.line };
-      }
-      consume();
-      return { kind: 'Literal', literalType: 'ank', value: 0, raw: tok.lexeme, line: tok.line };
+      expect(')');
+      return { kind: 'CallExpr', name: id.lexeme, args, line: id.line };
     }
 
-    return parseExpr();
-  }
-
-  function parseConditionTokens(toks) {
-    // Split by 'ate' and 'jan' at top paren level
-    const clauses = [];
-    const ops = [];
-    let depth = 0;
-    let start = 0;
-    for (let i = 0; i < toks.length; i++) {
-      const l = toks[i].lexeme;
-      if (l === '(') depth++;
-      else if (l === ')') depth--;
-      else if (depth === 0 && (l === 'ate' || l === 'jan')) {
-        clauses.push(toks.slice(start, i));
-        ops.push(l);
-        start = i + 1;
-      }
+    function parseCondition() {
+      expect('(');
+      const cond = parseExpr();
+      expect(')');
+      return cond;
     }
-    clauses.push(toks.slice(start));
-
-    function parseRel(clauseToks) {
-      let d = 0;
-      let relIdx = -1;
-      const relOps = new Set(['>', '<', '>=', '<=', '!=', '==']);
-      for (let i = 0; i < clauseToks.length; i++) {
-        const l = clauseToks[i].lexeme;
-        if (l === '(') d++;
-        else if (l === ')') d--;
-        else if (d === 0 && relOps.has(l)) {
-          relIdx = i;
-          break;
-        }
-      }
-      if (relIdx === -1) {
-        const expr = parseExpressionTokens(clauseToks);
-        return { kind: 'RelExpr', op: '!=', left: expr, right: { kind: 'Literal', literalType: 'ank', value: 0, raw: '0', line: expr.line }, line: expr.line };
-      }
-      const left = parseExpressionTokens(clauseToks.slice(0, relIdx));
-      const right = parseExpressionTokens(clauseToks.slice(relIdx + 1));
-      return { kind: 'RelExpr', op: clauseToks[relIdx].lexeme, left, right, line: clauseToks[relIdx].line };
-    }
-
-    let node = parseRel(clauses[0]);
-    for (let i = 0; i < ops.length; i++) {
-      const right = parseRel(clauses[i + 1]);
-      node = { kind: 'LogicalExpr', op: ops[i], left: node, right, line: right.line };
-    }
-    return node;
-  }
-
-  function buildAST(tokens, lines) {
-    const tokensByLine = new Map();
-    for (const tok of tokens) {
-      if (!tokensByLine.has(tok.line)) tokensByLine.set(tok.line, []);
-      tokensByLine.get(tok.line).push(tok);
-    }
-
-    const lineRecords = [];
-    for (let idx = 0; idx < lines.length; idx++) {
-      const lineNum = idx + 1;
-      const lineToks = tokensByLine.get(lineNum);
-      if (!lineToks || lineToks.length === 0) continue;
-      const raw = lines[idx];
-      const indent = raw.search(/\S/);
-      lineRecords.push({ lineNum, indent: indent < 0 ? 0 : indent, tokens: lineToks });
-    }
-
-    function stripTerminator(toks) {
-      if (toks.length > 0 && toks[toks.length - 1].type === 'TERMINATOR') {
-        return toks.slice(0, -1);
-      }
-      return toks;
-    }
-
-    function parseStatement(rec) {
-      const toks = stripTerminator(rec.tokens);
-      const line = rec.lineNum;
-      if (toks.length === 0) return null;
-      const first = toks[0];
-
-      // Variable or Array Declaration: [chal] T id [= E | [num]]
-      if (first.lexeme === 'chal' || DATA_TYPES_SET.has(first.lexeme)) {
-        let idx = 0;
-        let isMutable = false;
-        if (toks[idx].lexeme === 'chal') { isMutable = true; idx++; }
-        const dataType = toks[idx] ? toks[idx].lexeme : 'ank';
-        idx++;
-        const name = toks[idx] ? toks[idx].lexeme : 'unknown';
-        idx++;
-        if (toks[idx] && toks[idx].lexeme === '[') {
-          const sizeTok = toks[idx + 1];
-          const size = sizeTok ? parseInt(sizeTok.lexeme, 10) : 0;
-          return { kind: 'ArrayDecl', dataType, isMutable, name, size, line };
-        }
-        let init = null;
-        if (toks[idx] && toks[idx].lexeme === '=') {
-          init = parseExpressionTokens(toks.slice(idx + 1));
-        }
-        return { kind: 'VarDecl', dataType, isMutable, name, init, line };
-      }
-
-      if (first.lexeme === 'chhapo') {
-        return { kind: 'PrintStmt', expr: parseExpressionTokens(toks.slice(1)), line };
-      }
-
-      if (first.lexeme === 'pucho') {
-        return { kind: 'InputStmt', name: toks[1] ? toks[1].lexeme : 'unknown', line };
-      }
-
-      if (first.lexeme === 'vapasi') {
-        return { kind: 'ReturnStmt', expr: parseExpressionTokens(toks.slice(1)), line };
-      }
-
-      if (first.type === 'IDENTIFIER') {
-        if (toks[1] && toks[1].lexeme === '[') {
-          const closeIdx = toks.findIndex((t, i) => i > 1 && t.lexeme === ']');
-          const eqIdx = toks.findIndex((t, i) => i > closeIdx && t.lexeme === '=');
-          const indexExpr = parseExpressionTokens(toks.slice(2, closeIdx));
-          const valueExpr = parseExpressionTokens(toks.slice(eqIdx + 1));
-          return { kind: 'ArrayAssign', name: first.lexeme, index: indexExpr, value: valueExpr, line };
-        }
-        if (toks[1] && toks[1].lexeme === '=') {
-          return { kind: 'AssignStmt', name: first.lexeme, value: parseExpressionTokens(toks.slice(2)), line };
-        }
-      }
-
-      return { kind: 'UnknownStmt', raw: toks.map(t => t.lexeme).join(' '), line };
-    }
-
-    function extractParenContent(toks) {
-      const open = toks.findIndex(t => t.lexeme === '(');
-      let close = -1;
-      for (let i = toks.length - 1; i >= 0; i--) {
-        if (toks[i].lexeme === ')') { close = i; break; }
-      }
-      if (open !== -1 && close > open) return toks.slice(open + 1, close);
-      return [];
-    }
-
-    function parseBlock(startIdx, minIndent) {
+    function parseBlock() {
+      expect(':');
+      expect('INDENT');
       const stmts = [];
-      let i = startIdx;
+      do { stmts.push(parseStatement()); } while (pos < toks.length && !at('DEDENT'));
+      expect('DEDENT');
+      return stmts;
+    }
+    function endStatement(node) {
+      expect('mukya');
+      return node;
+    }
 
-      while (i < lineRecords.length) {
-        const rec = lineRecords[i];
-        const first = rec.tokens[0].lexeme;
+    function parseDeclaration() {
+      const line = toks[pos].line;
+      const isMutable = Boolean(accept('chal'));
+      const typeTok = next();
+      if (!typeTok || !DATA_TYPES_SET.has(typeTok.terminal)) {
+        pos--;
+        expect('ank');
+      }
+      const dataType = typeTok.lexeme;
+      const name = expect('id').lexeme;
+      if (accept('[')) {
+        const size = Number(expect('num').lexeme);
+        expect(']');
+        return endStatement({ kind: 'ArrayDecl', dataType, isMutable, name, size, line });
+      }
+      const init = accept('=') ? parseExpr() : null;
+      return endStatement({ kind: 'VarDecl', dataType, isMutable, name, init, line });
+    }
 
-        if (first === 'shuru') { i++; continue; }
-        if (first === 'khatam') { i++; break; }
-        if (rec.indent < minIndent) break;
-
-        if (first === 'je') {
-          const condToks = extractParenContent(rec.tokens);
-          const cond = parseConditionTokens(condToks);
-          const headerIndent = rec.indent;
-          const bodyRes = parseIndentedBody(i + 1, headerIndent);
-          i = bodyRes.nextIdx;
-
-          const elifBranches = [];
-          let elseBody = [];
-
-          while (i < lineRecords.length && lineRecords[i].indent === headerIndent && lineRecords[i].tokens[0].lexeme === 'nahin_ta_je') {
-            const elifCond = parseConditionTokens(extractParenContent(lineRecords[i].tokens));
-            const elifBodyRes = parseIndentedBody(i + 1, headerIndent);
-            elifBranches.push({ condition: elifCond, body: elifBodyRes.stmts, line: lineRecords[i].lineNum });
-            i = elifBodyRes.nextIdx;
-          }
-
-          if (i < lineRecords.length && lineRecords[i].indent === headerIndent && lineRecords[i].tokens[0].lexeme === 'nahin_ta') {
-            const elseRes = parseIndentedBody(i + 1, headerIndent);
-            elseBody = elseRes.stmts;
-            i = elseRes.nextIdx;
-          }
-
-          stmts.push({ kind: 'IfStmt', condition: cond, thenBody: bodyRes.stmts, elifBranches, elseBody, line: rec.lineNum });
-          continue;
+    function parseStatement() {
+      const first = toks[pos] || expect('id');
+      const line = first.line;
+      if (first.terminal === 'chal' || DATA_TYPES_SET.has(first.terminal)) return parseDeclaration();
+      if (first.terminal === 'id') {
+        next();
+        if (at('(')) return endStatement({ kind: 'CallStmt', call: parseCall(first), line });
+        if (accept('[')) {
+          const index = parseExpr();
+          expect(']');
+          expect('=');
+          return endStatement({ kind: 'ArrayAssign', name: first.lexeme, index, value: parseExpr(), line });
         }
+        expect('=');
+        return endStatement({ kind: 'AssignStmt', name: first.lexeme, value: parseExpr(), line });
+      }
 
-        if (first === 'jadon_tak') {
-          const cond = parseConditionTokens(extractParenContent(rec.tokens));
-          const bodyRes = parseIndentedBody(i + 1, rec.indent);
-          i = bodyRes.nextIdx;
-          stmts.push({ kind: 'WhileStmt', condition: cond, body: bodyRes.stmts, line: rec.lineNum });
-          continue;
+      next();
+      switch (first.terminal) {
+        case 'chhapo': return endStatement({ kind: 'PrintStmt', expr: parseExpr(), line });
+        case 'pucho': return endStatement({ kind: 'InputStmt', name: expect('id').lexeme, line });
+        case 'vapasi': return endStatement({ kind: 'ReturnStmt', expr: at('mukya') ? null : parseExpr(), line });
+        case 'roko': return endStatement({ kind: 'BreakStmt', line });
+        case 'agla': return endStatement({ kind: 'ContinueStmt', line });
+        case 'je': {
+          const node = { kind: 'IfStmt', condition: parseCondition(), thenBody: parseBlock(), elifBranches: [], elseBody: [], line };
+          while (at('nahin_ta_je')) {
+            const branchLine = next().line;
+            node.elifBranches.push({ condition: parseCondition(), body: parseBlock(), line: branchLine });
+          }
+          if (accept('nahin_ta')) node.elseBody = parseBlock();
+          return node;
         }
-
-        if (first === 'kamm') {
-          const fnName = rec.tokens[1] ? rec.tokens[1].lexeme : 'fn';
-          const paramToks = extractParenContent(rec.tokens);
+        case 'jadon_tak': return { kind: 'WhileStmt', condition: parseCondition(), body: parseBlock(), line };
+        case 'karo': {
+          const body = parseBlock();
+          expect('jadon_tak');
+          return endStatement({ kind: 'DoWhileStmt', body, condition: parseCondition(), line });
+        }
+        case 'har': {
+          const name = expect('id').lexeme;
+          expect('vich');
+          const from = parseExpr();
+          if (accept('ton')) {
+            const to = parseExpr();
+            accept('tak');
+            return { kind: 'ForStmt', name, start: from, end: to, iterable: null, body: parseBlock(), line };
+          }
+          if (accept('tak')) return { kind: 'ForStmt', name, start: from, end: parseExpr(), iterable: null, body: parseBlock(), line };
+          return { kind: 'ForStmt', name, start: null, end: null, iterable: from, body: parseBlock(), line };
+        }
+        case 'chuno': {
+          const node = { kind: 'SwitchStmt', expr: parseCondition(), cases: [], defaultBody: null, line };
+          expect(':');
+          expect('INDENT');
+          do {
+            const caseLine = expect('surat').line;
+            const sign = accept('-') ? '-' : '';
+            const value = at('chr') ? parseFactor() : numberLiteral(expect('num'), sign);
+            node.cases.push({ value, body: parseBlock(), line: caseLine });
+          } while (at('surat'));
+          if (accept('hor')) node.defaultBody = parseBlock();
+          expect('DEDENT');
+          return node;
+        }
+        case 'kamm': {
+          const name = expect('id').lexeme;
           const params = [];
-          for (let p = 0; p < paramToks.length; p++) {
-            if (DATA_TYPES_SET.has(paramToks[p].lexeme) && paramToks[p + 1]) {
-              params.push({ dataType: paramToks[p].lexeme, name: paramToks[p + 1].lexeme, line: rec.lineNum });
-              p++;
-            }
+          expect('(');
+          if (!at(')')) {
+            do {
+              const typeTok = next();
+              params.push({ dataType: typeTok.lexeme, name: expect('id').lexeme, line: typeTok.line });
+            } while (accept(','));
           }
-          const bodyRes = parseIndentedBody(i + 1, rec.indent);
-          i = bodyRes.nextIdx;
-          stmts.push({ kind: 'FuncDecl', name: fnName, params, body: bodyRes.stmts, line: rec.lineNum });
-          continue;
+          expect(')');
+          return { kind: 'FuncDecl', name, params, body: parseBlock(), line };
         }
-
-        const stmt = parseStatement(rec);
-        if (stmt) stmts.push(stmt);
-        i++;
+        default:
+          pos--;
+          throw new Error(describeSyntaxError([...toks, { terminal: EOF, lexeme: EOF }], pos, []));
       }
-
-      return { stmts, nextIdx: i };
     }
 
-    function parseIndentedBody(startIdx, headerIndent) {
-      if (startIdx >= lineRecords.length) return { stmts: [], nextIdx: startIdx };
-      const firstRec = lineRecords[startIdx];
-      if (firstRec.indent <= headerIndent || firstRec.tokens[0].lexeme === 'khatam') {
-        return { stmts: [], nextIdx: startIdx };
-      }
-      return parseBlock(startIdx, firstRec.indent);
+    const body = [];
+    if (accept('shuru')) {
+      while (pos < toks.length && !at('khatam')) body.push(parseStatement());
+      expect('khatam');
+    } else if (toks.length > 0) {
+      body.push(parseStatement());
     }
-
-    const bodyRes = parseBlock(0, 0);
-    return { kind: 'Program', body: bodyRes.stmts };
+    return { kind: 'Program', body };
   }
 
-  function astToVisualTree(ast) {
-    function nodeToTree(n) {
-      if (!n) return { label: 'null', children: [] };
-      switch (n.kind) {
-        case 'Program':
-          return { label: 'Program (shuru..khatam)', children: n.body.map(nodeToTree) };
-        case 'VarDecl':
-          return {
-            label: `VarDecl: ${n.dataType} ${n.name}`,
-            children: n.init ? [nodeToTree(n.init)] : []
-          };
-        case 'ArrayDecl':
-          return { label: `ArrayDecl: ${n.dataType} ${n.name}[${n.size}]`, children: [] };
-        case 'AssignStmt':
-          return { label: `Assign: ${n.name} =`, children: [nodeToTree(n.value)] };
-        case 'ArrayAssign':
-          return { label: `ArrayAssign: ${n.name}[] =`, children: [nodeToTree(n.index), nodeToTree(n.value)] };
-        case 'PrintStmt':
-          return { label: 'Print (chhapo)', children: [nodeToTree(n.expr)] };
-        case 'InputStmt':
-          return { label: `Input (pucho ${n.name})`, children: [] };
-        case 'ReturnStmt':
-          return { label: 'Return (vapasi)', children: [nodeToTree(n.expr)] };
-        case 'IfStmt': {
-          const ch = [{ label: 'Condition', children: [nodeToTree(n.condition)] }, { label: 'Then', children: n.thenBody.map(nodeToTree) }];
-          n.elifBranches.forEach(eb => ch.push({ label: 'Elif', children: [nodeToTree(eb.condition), ...eb.body.map(nodeToTree)] }));
-          if (n.elseBody.length > 0) ch.push({ label: 'Else', children: n.elseBody.map(nodeToTree) });
-          return { label: 'If (je)', children: ch };
-        }
-        case 'WhileStmt':
-          return {
-            label: 'While (jadon_tak)',
-            children: [{ label: 'Condition', children: [nodeToTree(n.condition)] }, { label: 'Body', children: n.body.map(nodeToTree) }]
-          };
-        case 'FuncDecl':
-          return {
-            label: `Func: ${n.name}(${n.params.map(p => `${p.dataType} ${p.name}`).join(', ')})`,
-            children: n.body.map(nodeToTree)
-          };
-        case 'BinaryExpr':
-        case 'RelExpr':
-        case 'LogicalExpr':
-          return { label: n.op, children: [nodeToTree(n.left), nodeToTree(n.right)] };
-        case 'ArrayAccess':
-          return { label: `${n.name}[]`, children: [nodeToTree(n.index)] };
-        case 'Identifier':
-          return { label: n.name, children: [] };
-        case 'Literal':
-          return { label: String(n.raw), children: [] };
-        default:
-          return { label: n.kind || 'Node', children: [] };
-      }
+  // Short display label for an AST node (shared by the AST and annotated trees).
+  function astLabel(n) {
+    switch (n.kind) {
+      case 'Program': return 'Program (shuru..khatam)';
+      case 'VarDecl': return `VarDecl: ${n.dataType} ${n.name}`;
+      case 'ArrayDecl': return `ArrayDecl: ${n.dataType} ${n.name}[${n.size}]`;
+      case 'AssignStmt': return `Assign: ${n.name} =`;
+      case 'ArrayAssign': return `ArrayAssign: ${n.name}[] =`;
+      case 'PrintStmt': return 'Print (chhapo)';
+      case 'InputStmt': return `Input (pucho ${n.name})`;
+      case 'ReturnStmt': return 'Return (vapasi)';
+      case 'BreakStmt': return 'Break (roko)';
+      case 'ContinueStmt': return 'Continue (agla)';
+      case 'CallStmt': return 'Call statement';
+      case 'IfStmt': return 'If (je)';
+      case 'WhileStmt': return 'While (jadon_tak)';
+      case 'DoWhileStmt': return 'Do-While (karo)';
+      case 'ForStmt': return `For (har ${n.name})`;
+      case 'SwitchStmt': return 'Switch (chuno)';
+      case 'FuncDecl': return `Func: ${n.name}(${n.params.map(p => `${p.dataType} ${p.name}`).join(', ')})`;
+      case 'CallExpr': return `Call: ${n.name}()`;
+      case 'ArrayAccess': return `${n.name}[]`;
+      case 'Identifier': return n.name;
+      case 'Literal': return String(n.raw);
+      case 'Group': return n.label;
+      default: return n.op || n.kind || 'Node';
     }
-    return nodeToTree(ast);
+  }
+
+  // Ordered children; multi-part statements use 'Group' nodes as headings.
+  function astChildren(n) {
+    const group = (label, children) => ({ kind: 'Group', label, children });
+    switch (n.kind) {
+      case 'Group': return n.children;
+      case 'Program':
+      case 'FuncDecl': return n.body;
+      case 'VarDecl': return n.init ? [n.init] : [];
+      case 'AssignStmt': return [n.value];
+      case 'ArrayAssign': return [n.index, n.value];
+      case 'PrintStmt':
+      case 'ReturnStmt': return n.expr ? [n.expr] : [];
+      case 'CallStmt': return [n.call];
+      case 'CallExpr': return n.args;
+      case 'ArrayAccess': return [n.index];
+      case 'UnaryExpr': return [n.operand];
+      case 'BinaryExpr':
+      case 'RelExpr':
+      case 'LogicalExpr': return [n.left, n.right];
+      case 'IfStmt': return [
+        group('Condition', [n.condition]),
+        group('Then', n.thenBody),
+        ...n.elifBranches.map(b => group('Elif', [b.condition, ...b.body])),
+        ...(n.elseBody.length > 0 ? [group('Else', n.elseBody)] : [])
+      ];
+      case 'WhileStmt': return [group('Condition', [n.condition]), group('Body', n.body)];
+      case 'DoWhileStmt': return [group('Body', n.body), group('Condition', [n.condition])];
+      case 'ForStmt': return [
+        group(n.iterable ? 'Array' : 'Range', n.iterable ? [n.iterable] : [n.start, n.end]),
+        group('Body', n.body)
+      ];
+      case 'SwitchStmt': return [
+        group('Value', [n.expr]),
+        ...n.cases.map(c => group(`Case ${c.value.raw}`, c.body)),
+        ...(n.defaultBody ? [group('Default (hor)', n.defaultBody)] : [])
+      ];
+      default: return [];
+    }
+  }
+
+  function astToVisualTree(node) {
+    return { label: astLabel(node), children: astChildren(node).map(astToVisualTree) };
   }
 
   return {
@@ -1263,6 +1344,8 @@
     buildLRTable,
     runLRParser,
     buildAST,
-    astToVisualTree
+    astToVisualTree,
+    astLabel,
+    astChildren
   };
 });

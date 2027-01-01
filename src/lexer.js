@@ -33,7 +33,7 @@
     { kw: 'shuru', cat: 'Program', meaning: 'Start of program', example: 'shuru' },
     { kw: 'khatam', cat: 'Program', meaning: 'End of program', example: 'khatam' },
     { kw: 'mukya', cat: 'Terminator', meaning: 'End of statement (semicolon)', example: 'chal ank x = 10 mukya' },
-    { kw: 'chal', cat: 'Modifier', meaning: 'Mutable variable (C++: non-const)', example: 'chal ank x = 10 mukya' },
+    { kw: 'chal', cat: 'Modifier', meaning: 'Optional marker for a variable that will change', example: 'chal ank x = 10 mukya' },
     { kw: 'ank', cat: 'Data Type', meaning: 'Integer number (C++: int)', example: 'ank x = 10 mukya' },
     { kw: 'dasham', cat: 'Data Type', meaning: 'Decimal / float number (C++: float)', example: 'dasham r = 0.0 mukya' },
     { kw: 'likhat', cat: 'Data Type', meaning: 'Text / string (C++: string)', example: 'likhat s = "hi" mukya' },
@@ -50,10 +50,10 @@
     { kw: 'jadon_tak', cat: 'Loop', meaning: 'while loop', example: 'jadon_tak (x != 0):' },
     { kw: 'har', cat: 'Loop', meaning: 'for-each / for loop', example: 'har i vich 1 ton 10:' },
     { kw: 'vich', cat: 'Loop', meaning: 'in (iteration target)', example: 'har i vich list:' },
-    { kw: 'ton', cat: 'Loop', meaning: 'from (range start)', example: '1 ton 10' },
-    { kw: 'tak', cat: 'Loop', meaning: 'to / until (range end)', example: '1 tak 10' },
-    { kw: 'karo', cat: 'Loop', meaning: 'do (do-while block)', example: 'karo:' },
-    { kw: 'roko', cat: 'Loop', meaning: 'break out of loop', example: 'roko mukya' },
+    { kw: 'ton', cat: 'Loop', meaning: 'from ... to (range, both ends included)', example: 'har i vich 1 ton 10:' },
+    { kw: 'tak', cat: 'Loop', meaning: 'up to (range end, included)', example: 'har i vich 1 tak 10:' },
+    { kw: 'karo', cat: 'Loop', meaning: 'do-while; closed by jadon_tak (...) mukya', example: 'karo:' },
+    { kw: 'roko', cat: 'Loop', meaning: 'break out of loop or chuno', example: 'roko mukya' },
     { kw: 'agla', cat: 'Loop', meaning: 'continue to next iteration', example: 'agla mukya' },
     { kw: 'kamm', cat: 'Function', meaning: 'Define a function', example: 'kamm jodo(ank a, ank b):' },
     { kw: 'vapasi', cat: 'Function', meaning: 'return value from function', example: 'vapasi a + b mukya' },
@@ -334,6 +334,13 @@
             i += 2;
           } else i++;
         }
+        continue;
+      }
+
+      // The loop variable of 'har i vich ...' is declared by the loop itself
+      if (firstTok.lexeme === 'har' && lineTokens[1] && lineTokens[1].type === 'IDENTIFIER') {
+        declaredNames.add(lineTokens[1].lexeme);
+        symbolTable.push({ name: lineTokens[1].lexeme, type: 'auto', scope: currentScope, lineDeclared: lineNum, value: 'loop variable' });
         continue;
       }
 

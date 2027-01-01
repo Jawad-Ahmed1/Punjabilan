@@ -1,6 +1,6 @@
 /**
- * PunjabiLang Code Examples Library (22 Unique Validated Programs)
- * Preserves the 4 original samples and adds 18 new progressive examples
+ * PunjabiLang Code Examples Library (28 Unique Validated Programs)
+ * Preserves the 4 original samples and adds 24 new progressive examples
  * with aligned C++ equivalent comments (# ...), covering all PunjabiLang constructs,
  * Semantic Analysis, TAC, Backpatching, DAG Optimization, Loop Optimization, and Loop Unrolling.
  */
@@ -424,6 +424,121 @@
         '    i = i + 1 mukya                     #         i = i + 1;',
         'chhapo total mukya                      #     cout << total << endl;',
         'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'function_calls',
+      title: '23. Functions, Calls & Recursion',
+      category: 'Functions',
+      level: 'Intermediate',
+      concepts: ['kamm', 'vapasi', 'Function Call', 'Recursion'],
+      description: 'Calls one function from an expression and another that calls itself.',
+      code: [
+        'shuru                                   # int main() {',
+        'kamm jodo(ank a, ank b):                # int jodo(int a, int b) {',
+        '    vapasi a + b mukya                  #     return a + b; }',
+        'kamm factorial(ank n):                  # int factorial(int n) {',
+        '    je (n <= 1):                        #     if (n <= 1)',
+        '        vapasi 1 mukya                  #         return 1;',
+        '    vapasi n * factorial(n - 1) mukya   #     return n * factorial(n - 1); }',
+        'ank z = jodo(2, 3) * 2 mukya            #     int z = jodo(2, 3) * 2;',
+        'chhapo z mukya                          #     cout << z << endl;',
+        'chhapo factorial(5) mukya               #     cout << factorial(5) << endl;',
+        'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'for_range',
+      title: '24. For Loop with roko & agla (har)',
+      category: 'Loops',
+      level: 'Intermediate',
+      concepts: ['har', 'vich', 'ton', 'agla', 'roko'],
+      description: 'Loops from 1 to 10 (both included), skips 3 and stops at 6.',
+      code: [
+        'shuru                                   # int main() {',
+        'ank jod = 0 mukya                       #     int jod = 0;',
+        'har i vich 1 ton 10:                    #     for (int i = 1; i <= 10; i++) {',
+        '    je (i == 3):                        #         if (i == 3)',
+        '        agla mukya                      #             continue;',
+        '    je (i == 6):                        #         if (i == 6)',
+        '        roko mukya                      #             break;',
+        '    jod = jod + i mukya                 #         jod = jod + i; }',
+        'chhapo jod mukya                        #     cout << jod << endl;',
+        'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'for_each',
+      title: '25. For-Each over an Array (har)',
+      category: 'Arrays',
+      level: 'Intermediate',
+      concepts: ['har', 'vich', 'Arrays'],
+      description: 'Fills an array with a range loop, then visits every element.',
+      code: [
+        'shuru                                   # int main() {',
+        'ank marks[4] mukya                      #     int marks[4];',
+        'har i vich 0 ton 3:                     #     for (int i = 0; i <= 3; i++)',
+        '    marks[i] = (i + 1) * 10 mukya       #         marks[i] = (i + 1) * 10;',
+        'ank total = 0 mukya                     #     int total = 0;',
+        'har m vich marks:                       #     for (int m : marks)',
+        '    total = total + m mukya             #         total = total + m;',
+        'chhapo total mukya                      #     cout << total << endl;',
+        'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'switch_case',
+      title: '26. Switch Statement (chuno)',
+      category: 'Conditional Statements',
+      level: 'Intermediate',
+      concepts: ['chuno', 'surat', 'hor'],
+      description: 'Selects one block by value. Only the matching surat runs.',
+      code: [
+        'shuru                                   # int main() {',
+        'ank din = 2 mukya                       #     int din = 2;',
+        'chuno (din):                            #     switch (din) {',
+        '    surat 1:                            #         case 1:',
+        '        chhapo "Somvaar" mukya          #             cout << "Somvaar"; break;',
+        '    surat 2:                            #         case 2:',
+        '        chhapo "Mangalvaar" mukya       #             cout << "Mangalvaar"; break;',
+        '    hor:                                #         default:',
+        '        chhapo "Hor din" mukya          #             cout << "Hor din"; }',
+        'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'do_while',
+      title: '27. Do-While Loop (karo)',
+      category: 'Loops',
+      level: 'Intermediate',
+      concepts: ['karo', 'jadon_tak'],
+      description: 'The body runs once before the condition is tested.',
+      code: [
+        'shuru                                   # int main() {',
+        'ank n = 1 mukya                         #     int n = 1;',
+        'karo:                                   #     do {',
+        '    chhapo n mukya                      #         cout << n << endl;',
+        '    n = n * 2 mukya                     #         n = n * 2;',
+        'jadon_tak (n < 20) mukya                #     } while (n < 20);',
+        'khatam                                  # }'
+      ].join('\n')
+    },
+    {
+      id: 'boolean_logic',
+      title: '28. Boolean Values, na & Negative Numbers',
+      category: 'Conditional Statements',
+      level: 'Advanced',
+      concepts: ['sach_jhooth', 'na', 'ate', 'jan', 'Unary minus'],
+      description: 'Stores conditions in variables and groups them with brackets.',
+      code: [
+        'shuru                                          # int main() {',
+        'ank tapmaan = -5 mukya                         #     int tapmaan = -5;',
+        'sach_jhooth thand = tapmaan < 0 mukya          #     bool thand = tapmaan < 0;',
+        'je (thand ate na (tapmaan == -10)):            #     if (thand && !(tapmaan == -10))',
+        '    chhapo "Thand hai" mukya                   #         cout << "Thand hai" << endl;',
+        'je ((tapmaan > 30 jan thand) ate tapmaan != 0): #    if ((tapmaan > 30 || thand) && tapmaan != 0)',
+        '    chhapo -tapmaan mukya                      #         cout << -tapmaan << endl;',
+        'khatam                                         # }'
       ].join('\n')
     }
   ];
