@@ -22,6 +22,7 @@
   <script src="src/parser.js"></script>
   <script src="src/semantic.js"></script>
   <script src="src/icg.js"></script>
+  <script src="src/optimizer.js"></script>
   <script src="src/examples.js"></script>
   <script src="tests/interpreters.js"></script>
   <script>
@@ -33,6 +34,7 @@
       } = window.PunjabiParser;
       const { runSemanticAnalyzer } = window.PunjabiSemantic;
       const { runICG } = window.PunjabiICG;
+      const { runOptimizer } = window.PunjabiOptimizer;
       const { runAST, runTAC } = window.PunjabiTestInterpreters;
       const { EXAMPLES } = window.PunjabiExamples;
 
@@ -53,12 +55,6 @@
         const ast = buildAST(runPunjabiLexer(src).tokens);
         return { ast, sem: runSemanticAnalyzer(ast) };
       }
-      function versions(icg) {
-        return {
-          'TAC': icg.tac, 'DAG': icg.dag.optimizedTac, 'constant folding': icg.constantFolding.optimizedTac,
-          'code motion': icg.loopOptimization.optimizedTac, 'unrolling': icg.loopUnrolling.unrolledTac, 'optimized': icg.finalTac
-        };
-      }
       // Every version of the intermediate code must print what the program prints.
       function checkOutput(src, expected, inputs) {
         const { ast, sem } = analyze(src);
@@ -66,12 +62,14 @@
         const icg = runICG(ast, sem);
         const want = runAST(ast, inputs).join(' ');
         if (expected !== undefined) assert(want === expected, `Program printed '${want}', expected '${expected}'`);
-        for (const [name, code] of Object.entries(versions(icg))) {
+        const opt = runOptimizer(icg);
+        const versions = { 'TAC': icg.tac, 'code motion': opt.codeMotion.tac, 'optimized': opt.optimizedTac };
+        for (const [name, code] of Object.entries(versions)) {
           assert(code.every(i => !i.isJump || i.target !== null), `${name}: jump without target`);
           const got = runTAC(code, icg.globals, inputs).join(' ');
           assert(got === want, `${name} printed '${got}', expected '${want}'`);
         }
-        return icg;
+        return { ...icg, opt };
       }
 
       const results = [];
@@ -226,8 +224,8 @@
         'an inner variable does not overwrite an outer one': ['2 1', ['ank x = 1 mukya', 'je (x == 1):', '    ank x = 2 mukya', '    chhapo x mukya', 'chhapo x mukya']],
         'ank becomes dasham when mixed': ['2.5 3', ['dasham d = 5 mukya', 'chhapo d / 2 mukya', 'ank n = 7 mukya', 'chhapo n / 2 mukya']],
         'user variables may be called t0 and total': ['3 3', ['ank t0 = 1 mukya', 'ank total = t0 + 2 mukya', 'chhapo total mukya', 'chhapo t0 + 2 mukya']],
-        'DAG: loop condition is recalculated': ['8', ['ank a = 1 mukya', 'ank b = 2 mukya', 'ank x = a + b mukya', 'jadon_tak (a + b < 10):', '    a = a + 1 mukya', 'chhapo a mukya']],
-        'DAG: array store invalidates an earlier read': ['0 5', ['ank a[2] mukya', 'ank i = 1 mukya', 'chhapo a[i] mukya', 'a[i] = 5 mukya', 'chhapo a[i] mukya']]
+        'loop condition is recalculated': ['8', ['ank a = 1 mukya', 'ank b = 2 mukya', 'ank x = a + b mukya', 'jadon_tak (a + b < 10):', '    a = a + 1 mukya', 'chhapo a mukya']],
+        'an array read sees the latest store': ['0 5', ['ank a[2] mukya', 'ank i = 1 mukya', 'chhapo a[i] mukya', 'a[i] = 5 mukya', 'chhapo a[i] mukya']]
       };
       for (const [name, [expected, lines]] of Object.entries(OUTPUT_TESTS)) {
         test(`ICG: ${name}`, () => {
@@ -244,7 +242,6 @@
         const triple = icg.triples.slice(2, 8).map(t => [t.op, t.arg1, t.arg2].join(' '));
         assert(triple.join('|') === 'uminus c —|* b (2)|uminus c —|* b (4)|+ (3) (5)|= a (6)', triple.join('|'));
         assert(icg.indirectTriples.pointerTable.length === icg.triples.length, 'Pointer table size');
-        assert(icg.dag.commonSubexpressions.length === 2, 'Expected 2 common subexpressions');
       });
 
       const expressionOf = (...lines) => {
@@ -307,31 +304,64 @@
         assert(icg.backpatching.originalIncomplete.every(i => !i.isJump || i.text.endsWith('goto _')), 'Target known too early');
       });
 
-      test('ICG: loop-invariant code really moves out of the loop', () => {
-        const icg = checkOutput(EXAMPLES.find(e => e.id === 'loop_opt_unroll').code);
-        const code = icg.loopOptimization.optimizedTac.map(i => i.text.replace(/^\d+: /, ''));
-        assert(icg.loopOptimization.hoistedCount === 1, 'Expected one moved instruction');
+      // Phase 5: loop optimization
+      const LOOP = ['ank x = 3 mukya', 'jadon_tak (x > 0):', '    x = x - 1 mukya', 'chhapo x mukya'];
+
+      test('OPT: leaders, blocks and flow graph of a while loop', () => {
+        // 100 x=3 | 101 if x>0 goto 103 | 102 goto 106 | 103..105 body, goto 101 | 106 print, halt
+        const { leaders, blocks, graphs } = checkOutput(program(...LOOP)).opt;
+        assert(leaders.map(l => `${l.index}:${l.reasons.map(r => r.rule).join('')}`).join(' ') === '100:1 101:2 102:3 103:23 106:23', leaders.map(l => `${l.index}:${l.reasons.map(r => r.rule).join('')}`).join(' '));
+        assert(blocks.map(b => `${b.start}-${b.end}`).join(' ') === '100-100 101-101 102-102 103-105 106-107', 'Wrong blocks');
+        assert(graphs[0].edges.map(e => `${e.from}>${e.to}`).join(' ') === 'B1>B2 B2>B4 B2>B3 B3>B5 B4>B2', 'Wrong edges');
+      });
+
+      test('OPT: cycle of a while loop', () => {
+        const { cycleCount, graphs } = checkOutput(program(...LOOP)).opt;
+        const [c] = graphs[0].cycles;
+        assert(cycleCount === 1 && c.from === 'B4' && c.header === 'B2' && c.blocks.join() === 'B2,B4' && c.line === 3, JSON.stringify(graphs[0].cycles));
+      });
+
+      const CYCLES = {
+        'no loop': [0, ['ank x = 1 mukya', 'je (x > 0):', '    chhapo x mukya', 'nahin_ta:', '    chhapo 0 mukya']],
+        'two loops in a row': [2, ['har i vich 1 ton 2:', '    chhapo i mukya', 'har j vich 1 ton 2:', '    chhapo j mukya']],
+        'nested loops': [2, ['har i vich 1 ton 2:', '    har j vich 1 ton 2:', '        chhapo j mukya']],
+        'a loop with je and nahin_ta inside': [1, ['har i vich 1 ton 3:', '    je (i == 2):', '        chhapo i mukya', '    nahin_ta:', '        chhapo 0 mukya']],
+        'karo that starts with another karo': [2, ['ank n = 0 mukya', 'karo:', '    karo:', '        n = n + 1 mukya', '    jadon_tak (n < 3) mukya', 'jadon_tak (n < 5) mukya']],
+        'a loop that always leaves with roko': [0, ['jadon_tak (sach):', '    roko mukya']],
+        'a loop inside a function': [1, ['kamm f():', '    har i vich 1 ton 2:', '        chhapo i mukya', 'f() mukya']]
+      };
+      for (const [name, [expected, lines]] of Object.entries(CYCLES)) {
+        test(`OPT: ${expected} cycle(s) in ${name}`, () => {
+          const { cycleCount } = checkOutput(program(...lines)).opt;
+          assert(cycleCount === expected, `Found ${cycleCount}`);
+        });
+      }
+
+      test('OPT: loop-invariant code really moves out of the loop', () => {
+        const { codeMotion } = checkOutput(EXAMPLES.find(e => e.id === 'loop_opt_unroll').code).opt;
+        const code = codeMotion.tac.map(i => i.text.replace(/^\d+: /, ''));
+        assert(codeMotion.moved.length === 1, 'Expected one moved instruction');
         assert(code.indexOf('t0 = base * scale') < code.findIndex(c => c.startsWith('if i < 6')), 'Still inside the loop');
       });
 
-      test('ICG: unrolling runs leftover iterations first', () => {
-        const icg = checkOutput(program('ank s = 0 mukya', 'har i vich 1 ton 7:', '    s = s + i mukya', 'chhapo s mukya'), '28');
-        const [u] = icg.loopUnrolling.summaries;
+      test('OPT: unrolling runs leftover iterations first', () => {
+        const { unrolling } = checkOutput(program('ank s = 0 mukya', 'har i vich 1 ton 7:', '    s = s + i mukya', 'chhapo s mukya'), '28').opt;
+        const [u] = unrolling.unrolled;
         assert(u && u.iterations === 7 && u.remainder === 1, 'Expected 7 iterations, remainder 1');
       });
 
-      test('ICG: division by zero is not folded away', () => {
-        const icg = checkOutput(program('ank z = 0 mukya', 'chhapo 5 / z mukya'), 'ERROR division by zero');
-        assert(icg.constantFolding.changes.every(c => !c.folded), 'Folded a division by zero');
+      test('OPT: a program without loops is not changed', () => {
+        const { opt, tac } = checkOutput(program('ank z = 0 mukya', 'chhapo 5 / z mukya'), 'ERROR division by zero');
+        assert(opt.optimizedTac.map(i => i.text).join() === tac.map(i => i.text).join(), 'Code changed');
       });
 
-      // 5. Regression Suite: all examples through all 4 phases
+      // 5. Regression Suite: all examples through all 5 phases
       const exampleReport = [];
       assert(EXAMPLES.length >= 28, `Expected >= 28 examples, found ${EXAMPLES.length}`);
 
       EXAMPLES.forEach((ex) => {
         const row = { id: ex.id, title: ex.title, concepts: ex.concepts.join(', '), status: 'FAIL', detail: '' };
-        test(`Example [${ex.id}]: passes Lexer -> Parsers -> Semantic -> ICG`, () => {
+        test(`Example [${ex.id}]: passes Lexer -> Parsers -> Semantic -> ICG -> Optimizer`, () => {
           const lex = runPunjabiLexer(ex.code);
           assert(lex.summary.errors === 0, `Lexical errors: ${lex.errors.map(e => e.message).join('; ')}`);
           parseWithAll(ex.code).forEach(r => assert(r.accepted, `${r.name} failed: ${r.errorMsg}`));
@@ -344,7 +374,7 @@
             assert(stack.length === 1 && JSON.stringify(stack[0]) === JSON.stringify(shape(e.tree)), `Line ${e.line}: postfix does not match the tree`);
           }
           row.status = 'PASS';
-          row.detail = `Tokens=${lex.tokens.length}, TAC=${icg.metrics.originalCount}, Optimized=${icg.metrics.finalCount}`;
+          row.detail = `Tokens=${lex.tokens.length}, TAC=${icg.metrics.originalCount}, Blocks=${icg.opt.blocks.length}, Cycles=${icg.opt.cycleCount}, Optimized=${icg.opt.optimizedTac.length}`;
         });
         exampleReport.push(row);
       });

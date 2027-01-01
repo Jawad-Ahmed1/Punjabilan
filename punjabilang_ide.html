@@ -737,12 +737,12 @@
     [data-theme="dark"] .error-card { background: #401f29; }
 
     /* Phase 4: Intermediate Code */
-    #icg-tabs-panel .tab-bar { flex-wrap: wrap; align-items: center; height: auto; }
+    :is(#icg-tabs-panel, #opt-tabs-panel) .tab-bar { flex-wrap: wrap; align-items: center; height: auto; }
     .icg-tab-group { display: flex; align-items: center; }
     .icg-tab-group > span { padding: 0 4px 0 12px; color: var(--ink-muted); font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
-    .icg-inset { margin: 10px 12px 0; }
-    #icg-tabs-panel .tab-btn { padding-left: 11px; padding-right: 11px; white-space: nowrap; }
-    #icg-tabs-panel .tab-btn[aria-selected="true"] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
+    .icg-inset { margin: 10px 12px; }
+    :is(#icg-tabs-panel, #opt-tabs-panel) .tab-btn { padding-left: 11px; padding-right: 11px; white-space: nowrap; }
+    :is(#icg-tabs-panel, #opt-tabs-panel) .tab-btn[aria-selected="true"] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
     .icg-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
     .icg-scroll > * { flex-shrink: 0; }
     .icg-scroll .status-banner { margin: 8px 0 0; }
@@ -757,6 +757,7 @@
     .icg-addr { color: var(--ink-muted); user-select: none; }
     .icg-jump > :last-child { color: var(--brand-orange); }
     .icg-label > :last-child { color: var(--brand-blue); font-weight: 600; }
+    .icg-marked { background: color-mix(in srgb, var(--brand-orange) 18%, transparent); box-shadow: inset 3px 0 var(--brand-orange); }
     .icg-list { margin: 0; padding: 10px 14px 10px 30px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
     .icg-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; font: 12px var(--font-mono); }
     .icg-chips span { padding: 2px 8px; border: 1px solid var(--border); border-radius: 3px; }
@@ -1122,10 +1123,10 @@
     .syntax-controls.visible ~ .tabs-panel { grid-row: 2; }
     .syntax-controls.visible ~ #lexical-tabs-panel,
     .syntax-controls.visible ~ #semantic-tabs-panel,
-    .syntax-controls.visible ~ #icg-tabs-panel { display: none; }
+    .syntax-controls.visible ~ :is(#icg-tabs-panel, #opt-tabs-panel) { display: none; }
     .syntax-controls:not(.visible) ~ #lexical-tabs-panel,
     .syntax-controls:not(.visible) ~ #semantic-tabs-panel,
-    .syntax-controls:not(.visible) ~ #icg-tabs-panel { grid-row: 1 / 3; }
+    .syntax-controls:not(.visible) ~ :is(#icg-tabs-panel, #opt-tabs-panel) { grid-row: 1 / 3; }
     .editor-panel .panel-titlebar { min-height: 48px; padding: 8px 12px; }
     .editor-panel .panel-title { min-width: 0; flex-wrap: wrap; }
     .editor-panel .select-control { max-width: 220px; }
@@ -1411,14 +1412,11 @@
           </span>
           <span class="nav-label">Intermediate Code</span>
         </li>
-        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Code Generator">
+        <li id="nav-opt" class="nav-item" tabindex="0" title="Code Optimization">
           <span class="nav-step" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h7M3 12h10"/></svg>
           </span>
-          <span class="nav-label">Code Generator</span>
-          <span class="nav-lock" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
-          </span>
+          <span class="nav-label">Code Optimization</span>
         </li>
         <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Target Code">
           <span class="nav-step" aria-hidden="true">
@@ -1486,6 +1484,9 @@
               </button>
               <button id="run-icg-btn" class="btn btn-primary" type="button" style="display: none;">
                 <span aria-hidden="true">▶</span> Generate Code
+              </button>
+              <button id="run-opt-btn" class="btn btn-primary" type="button" style="display: none;">
+                <span aria-hidden="true">▶</span> Optimize Code
               </button>
               <button id="reset-btn" class="btn btn-muted" type="button">
                 <span aria-hidden="true">⟳</span> Reset
@@ -1752,12 +1753,6 @@
               <span aria-hidden="true">Jumps</span>
               <button id="icgtab-btn-backpatch" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-backpatch" type="button">Backpatching</button>
             </div>
-            <div class="icg-tab-group" role="presentation">
-              <span aria-hidden="true">Optimize</span>
-              <button id="icgtab-btn-cse" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-cse" type="button">CSE</button>
-              <button id="icgtab-btn-loops" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-loops" type="button">Loops</button>
-              <button id="icgtab-btn-optimized" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-optimized" type="button">Optimized</button>
-            </div>
           </div>
 
           <div class="tab-content-area">
@@ -1769,9 +1764,24 @@
             <div id="icgtab-pane-triples" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-triples"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-indirect" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-indirect"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-backpatch" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-backpatch"><div class="icg-scroll"></div></div>
-            <div id="icgtab-pane-cse" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-cse"><div class="icg-scroll"></div></div>
-            <div id="icgtab-pane-loops" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-loops"><div class="icg-scroll"></div></div>
-            <div id="icgtab-pane-optimized" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-optimized"><div class="icg-scroll"></div></div>
+          </div>
+        </section>
+
+        <section id="opt-tabs-panel" class="tabs-panel" aria-label="Loop Optimization Output">
+          <div class="tab-bar" role="tablist" aria-label="Loop Optimization Views">
+            <button id="opttab-btn-leaders" class="tab-btn" role="tab" aria-selected="true" aria-controls="opttab-pane-leaders" type="button">Leaders</button>
+            <button id="opttab-btn-blocks" class="tab-btn" role="tab" aria-selected="false" aria-controls="opttab-pane-blocks" type="button">Basic Blocks</button>
+            <button id="opttab-btn-pfg" class="tab-btn" role="tab" aria-selected="false" aria-controls="opttab-pane-pfg" type="button">PFG</button>
+            <button id="opttab-btn-cfa" class="tab-btn" role="tab" aria-selected="false" aria-controls="opttab-pane-cfa" type="button">CFA</button>
+            <button id="opttab-btn-optimized" class="tab-btn" role="tab" aria-selected="false" aria-controls="opttab-pane-optimized" type="button">Optimized Code</button>
+          </div>
+
+          <div class="tab-content-area">
+            <div id="opttab-pane-leaders" class="tab-pane active" role="tabpanel" aria-labelledby="opttab-btn-leaders"><div class="icg-scroll"></div></div>
+            <div id="opttab-pane-blocks" class="tab-pane" role="tabpanel" aria-labelledby="opttab-btn-blocks"><div class="icg-scroll"></div></div>
+            <div id="opttab-pane-pfg" class="tab-pane" role="tabpanel" aria-labelledby="opttab-btn-pfg"><div class="icg-scroll"></div></div>
+            <div id="opttab-pane-cfa" class="tab-pane" role="tabpanel" aria-labelledby="opttab-btn-cfa"><div class="icg-scroll"></div></div>
+            <div id="opttab-pane-optimized" class="tab-pane" role="tabpanel" aria-labelledby="opttab-btn-optimized"><div class="icg-scroll"></div></div>
           </div>
         </section>
       </div>
@@ -1781,7 +1791,7 @@
   <script>
     // Browsers can keep an old copy of a script for a while after the site is
     // updated. A new address on every load keeps the page and its scripts in step.
-    for (const name of ['lexer', 'parser', 'semantic', 'visualizations', 'icg', 'icg-view', 'examples']) {
+    for (const name of ['lexer', 'parser', 'semantic', 'visualizations', 'icg', 'icg-view', 'optimizer', 'optimizer-view', 'examples']) {
       document.write(`<script src="src/${name}.js?t=${Date.now()}"><\/script>`);
     }
   </script>
@@ -1798,6 +1808,8 @@
       const { runSemanticAnalyzer, exprToString } = window.PunjabiSemantic;
       const { runICG } = window.PunjabiICG;
       const icgRenderers = window.PunjabiICGView.renderers;
+      const { runOptimizer } = window.PunjabiOptimizer;
+      const optRenderers = window.PunjabiOptimizerView.renderers;
       const { EXAMPLES, SAMPLES } = window.PunjabiExamples;
 
       const { escapeHtml } = window.PunjabiViz;
@@ -2006,6 +2018,7 @@
       const navSyntax = document.getElementById('nav-syntax');
       const navSemantic = document.getElementById('nav-semantic');
       const navIcg = document.getElementById('nav-icg');
+      const navOpt = document.getElementById('nav-opt');
       const headerBreadcrumb = document.getElementById('header-breadcrumb');
       const headerPhaseBadge = document.getElementById('header-phase-badge');
       const headerDesc = document.getElementById('header-desc');
@@ -2018,6 +2031,7 @@
       const runParserBtn = document.getElementById('run-parser-btn');
       const runSemanticBtn = document.getElementById('run-semantic-btn');
       const runIcgBtn = document.getElementById('run-icg-btn');
+      const runOptBtn = document.getElementById('run-opt-btn');
       const resetBtn = document.getElementById('reset-btn');
 
       const syntaxControlsEl = document.getElementById('syntax-controls');
@@ -2029,6 +2043,7 @@
       const syntaxPanelEl = document.getElementById('syntax-tabs-panel');
       const semanticPanelEl = document.getElementById('semantic-tabs-panel');
       const icgPanelEl = document.getElementById('icg-tabs-panel');
+      const optPanelEl = document.getElementById('opt-tabs-panel');
       const workspaceEl = document.querySelector('.workspace-content');
       const workspaceDividerEl = document.getElementById('workspace-divider');
 
@@ -2106,6 +2121,8 @@
       // Intermediate code tab elements
       const icgTabButtons = Array.from(icgPanelEl.querySelectorAll('.tab-btn'));
       const icgTabPanes = Array.from(icgPanelEl.querySelectorAll('.tab-pane'));
+      const optTabButtons = Array.from(optPanelEl.querySelectorAll('.tab-btn'));
+      const optTabPanes = Array.from(optPanelEl.querySelectorAll('.tab-pane'));
 
       const countSemSymbolsEl = document.getElementById('count-sem-symbols');
       const countSemErrorsEl = document.getElementById('count-sem-errors');
@@ -2215,22 +2232,26 @@
         const isSyn = phase === 'syntax';
         const isSem = phase === 'semantic';
         const isIcg = phase === 'icg';
+        const isOpt = phase === 'opt';
 
         navLexical.classList.toggle('active', isLex);
         navSyntax.classList.toggle('active', isSyn);
         navSemantic.classList.toggle('active', isSem);
         navIcg.classList.toggle('active', isIcg);
+        navOpt.classList.toggle('active', isOpt);
 
         lexicalPanelEl.classList.toggle('visible', isLex);
         syntaxPanelEl.classList.toggle('visible', isSyn);
         semanticPanelEl.classList.toggle('visible', isSem);
         icgPanelEl.classList.toggle('visible', isIcg);
+        optPanelEl.classList.toggle('visible', isOpt);
         syntaxControlsEl.classList.toggle('visible', isSyn);
 
         runLexerBtn.style.display = isLex ? 'inline-flex' : 'none';
         runParserBtn.style.display = isSyn ? 'inline-flex' : 'none';
         runSemanticBtn.style.display = isSem ? 'inline-flex' : 'none';
         runIcgBtn.style.display = isIcg ? 'inline-flex' : 'none';
+        runOptBtn.style.display = isOpt ? 'inline-flex' : 'none';
 
         if (isSyn) {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Syntax Analyzer';
@@ -2243,7 +2264,11 @@
         } else if (isIcg) {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Intermediate Code';
           headerPhaseBadge.textContent = 'Phase 4 of 6';
-          headerDesc.textContent = 'Shows the syntax tree, DAG, postfix & TAC forms with backpatching, then optimizes the code.';
+          headerDesc.textContent = 'Shows the syntax tree, DAG, postfix & TAC forms with backpatching.';
+        } else if (isOpt) {
+          headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Code Optimization';
+          headerPhaseBadge.textContent = 'Phase 5 of 6';
+          headerDesc.textContent = 'Finds leaders, basic blocks, the flow graph and its cycles, then optimizes the loops.';
         } else {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Lexical Analyzer';
           headerPhaseBadge.textContent = 'Phase 1 of 6';
@@ -2255,6 +2280,7 @@
       navSyntax.addEventListener('click', () => switchPhase('syntax'));
       navSemantic.addEventListener('click', () => switchPhase('semantic'));
       navIcg.addEventListener('click', () => switchPhase('icg'));
+      navOpt.addEventListener('click', () => switchPhase('opt'));
 
       // Parser Category -> Parser Method Options
       function updateParserOptions() {
@@ -2365,6 +2391,7 @@
       const activateSynTab = bindTabGroup(synTabButtons, synTabPanes);
       const activateSemTab = bindTabGroup(semTabButtons, semTabPanes);
       bindTabGroup(icgTabButtons, icgTabPanes);
+      bindTabGroup(optTabButtons, optTabPanes);
 
       synTabButtons[4].addEventListener('click', () => {
         requestAnimationFrame(() => {
@@ -2742,41 +2769,52 @@
         }
       });
 
-      function showIcgMessage(tag, text) {
-        icgTabPanes.forEach((pane) => {
-          pane.firstElementChild.innerHTML = `<div class="empty-state"><div class="empty-state-tag">${escapeHtml(tag)}</div><div class="empty-state-text">${text}</div></div>`;
+      // Phases 4 and 5: run everything up to the intermediate code, then fill the
+      // tabs of one phase. `analyze` gets the Phase 4 result.
+      function setUpCodePhase({ button, panes, prefix, renderers, analyze, intro }) {
+        const showMessage = (tag, text) => {
+          panes.forEach((pane) => {
+            pane.firstElementChild.innerHTML = `<div class="empty-state"><div class="empty-state-tag">${escapeHtml(tag)}</div><div class="empty-state-text">${text}</div></div>`;
+          });
+        };
+        const blocked = (phase, messages) => {
+          showMessage('Blocked', `Fix the ${phase} first:<br><br>${messages.slice(0, 5).map(escapeHtml).join('<br>')}`);
+        };
+        const errorLines = (errors) => errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`);
+        showMessage(...intro);
+
+        button.addEventListener('click', () => {
+          try {
+            const lexRes = runPunjabiLexer(editorEl.value);
+            lastLexResult = lexRes;
+            if (lexRes.tokens.length === 0) return showMessage('Empty', 'Write a program in the editor first.');
+            if (lexRes.summary.errors > 0) return blocked('lexical errors', errorLines(lexRes.errors));
+            const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
+            if (!synRes.accepted) return blocked('syntax error', [synRes.errorMsg]);
+            const ast = buildAST(lexRes.tokens, lexRes.lines);
+            const sem = runSemanticAnalyzer(ast);
+            if (!sem.passed) return blocked('semantic errors', errorLines(sem.errors));
+
+            const result = analyze(runICG(ast, sem));
+            Object.entries(renderers).forEach(([name, render]) => {
+              const view = document.getElementById(`${prefix}-pane-${name}`).firstElementChild;
+              view.innerHTML = render(result);
+              view.scrollTop = 0;
+            });
+          } catch (error) {
+            console.error(`${intro[0]} failed:`, error);
+            showMessage('Runtime Error', `${escapeHtml(error?.message || String(error))}<br><br>Reload the page and try again.`);
+          }
         });
       }
-      showIcgMessage('Intermediate Code', 'Click <strong>▶ Generate Code</strong> to run Phases 1 to 4 on the program.');
 
-      runIcgBtn.addEventListener('click', () => {
-        try {
-          const blocked = (phase, messages) => {
-            showIcgMessage('Blocked', `Fix the ${phase} first:<br><br>${messages.slice(0, 5).map(escapeHtml).join('<br>')}`);
-          };
-          const lexRes = runPunjabiLexer(editorEl.value);
-          lastLexResult = lexRes;
-          if (lexRes.tokens.length === 0) return showIcgMessage('Empty', 'Write a program in the editor first.');
-          if (lexRes.summary.errors > 0) {
-            return blocked('lexical errors', lexRes.errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`));
-          }
-          const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
-          if (!synRes.accepted) return blocked('syntax error', [synRes.errorMsg]);
-          const ast = buildAST(lexRes.tokens);
-          const sem = runSemanticAnalyzer(ast);
-          if (!sem.passed) {
-            return blocked('semantic errors', sem.errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`));
-          }
-          const icg = runICG(ast, sem);
-          Object.entries(icgRenderers).forEach(([name, render]) => {
-            const view = document.getElementById(`icgtab-pane-${name}`).firstElementChild;
-            view.innerHTML = render(icg);
-            view.scrollTop = 0;
-          });
-        } catch (error) {
-          console.error('Intermediate code generation failed:', error);
-          showIcgMessage('Runtime Error', `${escapeHtml(error?.message || String(error))}<br><br>Reload the page and try again.`);
-        }
+      setUpCodePhase({
+        button: runIcgBtn, panes: icgTabPanes, prefix: 'icgtab', renderers: icgRenderers, analyze: (icg) => icg,
+        intro: ['Intermediate Code', 'Click <strong>▶ Generate Code</strong> to run Phases 1 to 4 on the program.']
+      });
+      setUpCodePhase({
+        button: runOptBtn, panes: optTabPanes, prefix: 'opttab', renderers: optRenderers, analyze: (icg) => runOptimizer(icg),
+        intro: ['Code Optimization', 'Click <strong>▶ Optimize Code</strong> to run Phases 1 to 5 on the program.']
       });
 
       resetBtn.addEventListener('click', () => {

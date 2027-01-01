@@ -388,11 +388,11 @@
     },
     {
       id: 'dag_cse',
-      title: '21. DAG Common Subexpression Elimination',
-      category: 'Optimization Examples',
+      title: '21. DAG with Shared Subexpressions',
+      category: 'Intermediate Code',
       level: 'Advanced',
-      concepts: ['DAG Optimization', 'Common Subexpression Elimination', 'TAC'],
-      description: 'Contains repeated subexpressions (a + b) and (x * y) that the DAG optimizer reuses.',
+      concepts: ['DAG', 'Shared Subexpressions', 'TAC'],
+      description: 'Contains repeated subexpressions (a + b) and (x * y) that the DAG draws only once.',
       code: [
         'shuru                                           # int main() {',
         'ank a = 6 mukya                                 #     int a = 6;',

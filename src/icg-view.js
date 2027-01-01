@@ -21,14 +21,15 @@
   }
 
   // `text` is "104: t0 = a + b"; the address and trailing comment are dimmed.
-  function codeLines(instructions, className) {
+  // Lines whose address is in `marked` are highlighted.
+  function codeLines(instructions, marked) {
     const lines = instructions.map(ins => {
       const split = ins.text.indexOf(': ');
       const code = ins.text.slice(split + 2);
       const isLabel = ins.op === 'func_begin' || ins.op === 'func_end' || ins.op === 'halt';
-      return `<div class="icg-line${ins.isJump ? ' icg-jump' : ''}${isLabel ? ' icg-label' : ''}"><span class="icg-addr">${esc(ins.index)}</span><span>${esc(code)}</span></div>`;
+      return `<div class="icg-line${ins.isJump ? ' icg-jump' : ''}${isLabel ? ' icg-label' : ''}${marked && marked.has(ins.index) ? ' icg-marked' : ''}"><span class="icg-addr">${esc(ins.index)}</span><span>${esc(code)}</span></div>`;
     }).join('');
-    return `<div class="icg-code ${className || ''}">${lines}</div>`;
+    return `<div class="icg-code">${lines}</div>`;
   }
 
   function beforeAfter(before, after, afterTitle) {
@@ -161,7 +162,7 @@
   function renderTAC(icg) {
     const temps = icg.temporaries.map(t => `${t.name}: ${t.type}`);
     return note('<strong>Linear form 2.</strong> At most one operator per instruction. Quadruples, triples and indirect triples are three ways to store this code.') +
-      banner('TAC', `${icg.tac.length} instructions, ${icg.temporaries.length} temporaries. The optimized version has ${icg.finalTac.length}.`) +
+      banner('TAC', `${icg.tac.length} instructions, ${icg.temporaries.length} temporaries.`) +
       card('Three Address Code', codeLines(icg.tac)) +
       (temps.length ? card('Temporaries', `<div class="icg-chips">${temps.map(t => `<span>${esc(t)}</span>`).join('')}</div>`) : '');
   }
@@ -203,87 +204,14 @@
       arrays.map(a => [a.line, a.kind, a.array, a.elemType, `${a.width} B`, a.indexExpr, a.offsetInstr === null ? NONE : a.offsetInstr, a.accessInstr])));
   }
 
-  // Leaves at the bottom, each operator one level above its highest operand.
-  function renderDagSvg(block) {
-    const level = new Map();
-    for (const n of block.nodes) level.set(n.id, n.children.length ? 1 + Math.max(...n.children.map(c => level.get(c))) : 0);
-    const nodes = block.nodes.filter(n => n.kind === 'operator' || n.attachedVars.length || block.edges.some(e => e.to === n.id));
-    const height = Math.max(...nodes.map(n => level.get(n.id)));
-    const caption = (n) => n.attachedVars.join(', ');
-    const boxWidth = (n) => Math.max(38, n.label.length * 8 + 18);
-    const nodeWidth = (n) => boxWidth(n) + caption(n).length * 7 + 14; // caption sits to the right of the box
-
-    const rows = Array.from({ length: height + 1 }, (_, l) => nodes.filter(n => level.get(n.id) === l));
-    const rowWidth = (row) => row.reduce((w, n) => w + nodeWidth(n) + 26, 26);
-    const width = Math.max(420, ...rows.map(r => rowWidth(r) + 80));
-    const pos = new Map();
-    rows.forEach((row, l) => {
-      const gap = (width - 80 - rowWidth(row)) / (row.length + 1);
-      let x = 26 + gap + (l % 2 ? 80 : 0); // zigzag keeps edges from hiding behind nodes
-      for (const n of row) {
-        const w = nodeWidth(n);
-        pos.set(n.id, { x: x + boxWidth(n) / 2, y: 30 + (height - l) * 78, level: l });
-        x += w + 26 + gap;
-      }
-    });
-
-    const lines = block.edges.map(e => {
-      const a = pos.get(e.from), b = pos.get(e.to);
-      const skipped = a.level - b.level - 1; // edges that skip levels bend around what is between
-      const bend = (a.x + b.x) / 2 - skipped * 60;
-      return `<path d="M${a.x} ${a.y + 16} Q${bend} ${(a.y + b.y) / 2} ${b.x} ${b.y - 16}" fill="none" stroke="var(--ink-muted)" stroke-width="1.4"/>`;
-    }).join('');
-    const shapes = nodes.map(n => {
-      const p = pos.get(n.id);
-      const w = boxWidth(n);
-      return nodeBox(p.x, p.y, w, n.label, n.kind === 'operator', n.reused) +
-        `<text x="${p.x + w / 2 + 6}" y="${p.y + 4}" font-size="11" fill="var(--ink-soft)" stroke="var(--bg-base)" stroke-width="4" paint-order="stroke">${esc(caption(n))}</text>`;
-    }).join('');
-    const h = 30 + height * 78 + 30;
-    return `<div class="icg-dag"><svg width="${width}" height="${h}" viewBox="0 0 ${width} ${h}" xmlns="http://www.w3.org/2000/svg" style="font-family: var(--font-mono)">${lines}${shapes}</svg></div>`;
-  }
-
-  function renderCommonSubexpressions(icg) {
-    const d = icg.dag;
-    if (d.blocks.length === 0) return banner('NOTHING TO CHECK', 'This program has no calculations.');
-    const found = d.commonSubexpressions;
-    return banner('CSE', found.length
-      ? `${found.length} repeated calculation(s) found. ${d.originalCount} instructions became ${d.optimizedCount}.`
-      : 'No calculation is repeated inside a basic block, so the code stays the same.') +
-      note('This optimizer joins all statements of a basic block into one DAG, so it also finds repeats between lines. Names under a node hold its value at the end of the block; <strong>x₀</strong> is the value x had at the start. A thick orange node was reused.') +
-      (found.length ? card('Common subexpressions removed', table(['Line', 'Repeated calculation', 'Value taken from'], found.map(c => [c.line, c.expr, c.reused]))) : '') +
-      d.blocks.map(b => card(`Basic block starting at ${b.startUid}`, renderDagSvg(b))).join('') +
-      beforeAfter(icg.tac, d.optimizedTac, 'After CSE');
-  }
-
-  function renderLoops(icg) {
-    const motion = icg.loopOptimization, unroll = icg.loopUnrolling;
-    if (motion.loopCount === 0) return banner('NO LOOPS', 'This program has no loop to optimize.');
-    return card('Loop-invariant code motion', list(motion.explanations)) +
-      (motion.hoistedCount ? beforeAfter(icg.tac, motion.optimizedTac, 'After code motion') : '') +
-      card(`Loop unrolling (factor ${unroll.factor})`, list(unroll.explanations)) +
-      (unroll.applicable ? beforeAfter(icg.tac, unroll.unrolledTac, 'After unrolling') : '');
-  }
-
-  function renderOptimized(icg) {
-    const m = icg.metrics;
-    const changes = icg.constantFolding.changes;
-    return banner('OPTIMIZED', `${m.finalCount < m.originalCount ? `${m.originalCount} instructions became ${m.finalCount}.` : icg.loopOptimization.hoistedCount ? `Still ${m.finalCount} instructions, but fewer run inside loops.` : `Nothing to remove: still ${m.finalCount} instructions.`} Order: constant folding, loop-invariant code motion, common subexpressions, unused temporaries.`) +
-      beforeAfter(icg.tac, icg.finalTac, 'Optimized code') +
-      (changes.length ? card('Constant folding and propagation', table(['Line', 'Before', 'After'], changes.map(c => [c.line, c.before, c.after]))) : '') +
-      card('Instruction count by optimization', table(['Version', 'Instructions'], [
-        ['Original', m.originalCount], ['Constant folding only', m.foldedCount], ['Common subexpressions only', m.dagOptimizedCount],
-        ['Code motion only', m.loopOptimizedCount], ['Unrolling only (longer, but fewer tests)', m.unrolledCount], ['All combined, without unrolling', m.finalCount]
-      ]));
-  }
-
   return {
     // Keyed by the tab name in the IDE page (icgtab-pane-<name>).
     renderers: {
       tree: renderSyntaxTrees, dag: renderExpressionDAGs,
       postfix: renderPostfix, tac: renderTAC, quads: renderQuadruples, triples: renderTriples, indirect: renderIndirectTriples,
-      backpatch: renderBackpatching,
-      cse: renderCommonSubexpressions, loops: renderLoops, optimized: renderOptimized
-    }
+      backpatch: renderBackpatching
+    },
+    // Building blocks shared with the Phase 5 views
+    ui: { esc, banner, card, note, table, codeLines, beforeAfter, list }
   };
 });
