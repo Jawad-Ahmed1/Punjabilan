@@ -737,7 +737,10 @@
     [data-theme="dark"] .error-card { background: #401f29; }
 
     /* Phase 4: Intermediate Code */
-    #icg-tabs-panel .tab-bar { overflow-x: auto; }
+    #icg-tabs-panel .tab-bar { flex-wrap: wrap; align-items: center; height: auto; }
+    .icg-tab-group { display: flex; align-items: center; }
+    .icg-tab-group > span { padding: 0 4px 0 12px; color: var(--ink-muted); font: 600 10.5px var(--font-mono); text-transform: uppercase; letter-spacing: .05em; }
+    .icg-inset { margin: 10px 12px 0; }
     #icg-tabs-panel .tab-btn { padding-left: 11px; padding-right: 11px; white-space: nowrap; }
     #icg-tabs-panel .tab-btn[aria-selected="true"] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
     .icg-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -1686,6 +1689,9 @@
             <button id="semtab-btn-parse-tree" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-parse-tree" type="button">
               Parse Tree
             </button>
+            <button id="semtab-btn-ast" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-ast" type="button">
+              Abstract Syntax Tree
+            </button>
             <button id="semtab-btn-annotated-tree" class="tab-btn" role="tab" aria-selected="false" aria-controls="semtab-pane-annotated-tree" type="button">
               Annotated Parse Tree
             </button>
@@ -1716,6 +1722,10 @@
               <div id="sem-parse-tree-content" class="svg-stage"><div class="empty-state"><div class="empty-state-tag">Parse Tree</div><div class="empty-state-text">Run Syntax Analysis first to generate the parse tree.</div></div></div>
             </div>
 
+            <div id="semtab-pane-ast" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-ast">
+              <div id="sem-ast-content" class="svg-stage"><div class="empty-state"><div class="empty-state-tag">Abstract Syntax Tree</div><div class="empty-state-text">Click <strong>▶ Run Semantic</strong> to build the abstract syntax tree.</div></div></div>
+            </div>
+
             <div id="semtab-pane-annotated-tree" class="tab-pane" role="tabpanel" aria-labelledby="semtab-btn-annotated-tree">
               <div id="sem-annotated-tree-content" class="svg-stage"><div class="empty-state"><div class="empty-state-tag">Semantic Tree</div><div class="empty-state-text">Run Semantic Analysis to annotate the parse tree with types and scopes.</div></div></div>
             </div>
@@ -1725,23 +1735,41 @@
         <!-- Phase 4: Intermediate Code Tabs Panel -->
         <section id="icg-tabs-panel" class="tabs-panel" aria-label="Intermediate Code Output">
           <div class="tab-bar" role="tablist" aria-label="Intermediate Code Views">
-            <button id="icgtab-btn-tac" class="tab-btn" role="tab" aria-selected="true" aria-controls="icgtab-pane-tac" type="button">TAC</button>
-            <button id="icgtab-btn-quads" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-quads" type="button">Quadruples</button>
-            <button id="icgtab-btn-triples" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-triples" type="button">Triples</button>
-            <button id="icgtab-btn-indirect" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-indirect" type="button">Indirect Triples</button>
-            <button id="icgtab-btn-backpatch" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-backpatch" type="button">Backpatching</button>
-            <button id="icgtab-btn-dag" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-dag" type="button">DAG</button>
-            <button id="icgtab-btn-loops" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-loops" type="button">Loops</button>
-            <button id="icgtab-btn-optimized" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-optimized" type="button">Optimized</button>
+            <div class="icg-tab-group" role="presentation">
+              <span aria-hidden="true">Tree</span>
+              <button id="icgtab-btn-tree" class="tab-btn" role="tab" aria-selected="true" aria-controls="icgtab-pane-tree" type="button">Syntax Tree</button>
+              <button id="icgtab-btn-dag" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-dag" type="button">DAG</button>
+            </div>
+            <div class="icg-tab-group" role="presentation">
+              <span aria-hidden="true">Linear</span>
+              <button id="icgtab-btn-postfix" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-postfix" type="button">Postfix</button>
+              <button id="icgtab-btn-tac" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-tac" type="button">TAC</button>
+              <button id="icgtab-btn-quads" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-quads" type="button">Quadruples</button>
+              <button id="icgtab-btn-triples" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-triples" type="button">Triples</button>
+              <button id="icgtab-btn-indirect" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-indirect" type="button">Indirect Triples</button>
+            </div>
+            <div class="icg-tab-group" role="presentation">
+              <span aria-hidden="true">Jumps</span>
+              <button id="icgtab-btn-backpatch" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-backpatch" type="button">Backpatching</button>
+            </div>
+            <div class="icg-tab-group" role="presentation">
+              <span aria-hidden="true">Optimize</span>
+              <button id="icgtab-btn-cse" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-cse" type="button">CSE</button>
+              <button id="icgtab-btn-loops" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-loops" type="button">Loops</button>
+              <button id="icgtab-btn-optimized" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-optimized" type="button">Optimized</button>
+            </div>
           </div>
 
           <div class="tab-content-area">
-            <div id="icgtab-pane-tac" class="tab-pane active" role="tabpanel" aria-labelledby="icgtab-btn-tac"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-tree" class="tab-pane active" role="tabpanel" aria-labelledby="icgtab-btn-tree"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-dag" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-dag"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-postfix" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-postfix"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-tac" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-tac"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-quads" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-quads"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-triples" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-triples"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-indirect" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-indirect"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-backpatch" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-backpatch"><div class="icg-scroll"></div></div>
-            <div id="icgtab-pane-dag" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-dag"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-cse" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-cse"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-loops" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-loops"><div class="icg-scroll"></div></div>
             <div id="icgtab-pane-optimized" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-optimized"><div class="icg-scroll"></div></div>
           </div>
@@ -1765,7 +1793,7 @@
       const { KEYWORD_DOCS, runPunjabiLexer } = window.PunjabiLexer;
       const {
         EOF, mapTokensForParser, runLL1Parser, runRecursiveDescent,
-        runOperatorPrecedence, runLRParser, buildAST, astLabel, astChildren
+        runOperatorPrecedence, runLRParser, buildAST, astToVisualTree, astLabel, astChildren
       } = window.PunjabiParser;
       const { runSemanticAnalyzer, exprToString } = window.PunjabiSemantic;
       const { runICG } = window.PunjabiICG;
@@ -1918,7 +1946,7 @@
         return `<div class="lr-dfa-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">LR State Automaton</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="lr-dfa-scroll">${svg}</div><div class="dfa-legend"><span><i class="legend-dot legend-start"></i>Start</span><span><i class="legend-dot legend-accept"></i>Accept</span><span><i class="legend-dot" style="border-color:#ce9178"></i>Reduce</span></div></div>`;
       }
 
-      function renderParseTreeSvg(root) {
+      function renderParseTreeSvg(root, title = 'Parse Tree') {
         // Compute subtree widths for clean layout
         function measure(node) {
           if (!node.children || node.children.length === 0) {
@@ -1968,7 +1996,7 @@
         draw(root);
 
         const svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="font-family: 'JetBrains Mono', monospace;">${edges}${nodes}</svg>`;
-        return `<div class="tree-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">Parse Tree</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="tree-scroll-canvas">${svg}</div></div>`;
+        return `<div class="tree-viewport viz-viewport" data-zoom="1"><div class="tree-toolbar viz-toolbar"><span class="viz-title">${escapeHtml(title)}</span><div class="viz-controls"><button type="button" class="viz-btn" data-viz-action="zoom-out">−</button><span class="viz-zoom-label">100%</span><button type="button" class="viz-btn" data-viz-action="zoom-in">+</button><button type="button" class="viz-btn" data-viz-action="zoom-reset">Reset</button></div></div><div class="tree-scroll-canvas">${svg}</div></div>`;
       }
 
       // =========================================================================
@@ -2064,16 +2092,18 @@
         document.getElementById('semtab-btn-symbols'),
         document.getElementById('semtab-btn-sdd'),
         document.getElementById('semtab-btn-parse-tree'),
+        document.getElementById('semtab-btn-ast'),
         document.getElementById('semtab-btn-annotated-tree')
       ];
       const semTabPanes = [
         document.getElementById('semtab-pane-symbols'),
         document.getElementById('semtab-pane-sdd'),
         document.getElementById('semtab-pane-parse-tree'),
+        document.getElementById('semtab-pane-ast'),
         document.getElementById('semtab-pane-annotated-tree')
       ];
 
-      // Intermediate code tab elements (same order as icgRenderers)
+      // Intermediate code tab elements
       const icgTabButtons = Array.from(icgPanelEl.querySelectorAll('.tab-btn'));
       const icgTabPanes = Array.from(icgPanelEl.querySelectorAll('.tab-pane'));
 
@@ -2084,6 +2114,7 @@
       const semErrorsEl = document.getElementById('sem-errors-content');
       const semSddEl = document.getElementById('sem-sdd-content');
       const semParseTreeEl = document.getElementById('sem-parse-tree-content');
+      const semAstEl = document.getElementById('sem-ast-content');
       const semAnnotatedTreeEl = document.getElementById('sem-annotated-tree-content');
 
       let lastLexResult = null;
@@ -2212,7 +2243,7 @@
         } else if (isIcg) {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Intermediate Code';
           headerPhaseBadge.textContent = 'Phase 4 of 6';
-          headerDesc.textContent = 'Generates TAC, quadruples, triples & backpatching, then optimizes the code.';
+          headerDesc.textContent = 'Shows the syntax tree, DAG, postfix & TAC forms with backpatching, then optimizes the code.';
         } else {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Lexical Analyzer';
           headerPhaseBadge.textContent = 'Phase 1 of 6';
@@ -2634,11 +2665,13 @@
           <table class="data-table"><thead><tr><th>Line</th><th>Production</th><th>SDD Action</th></tr></thead><tbody>${sddRows}</tbody></table>`;
 
         if (synRes && synRes.tree) {
+          semAstEl.innerHTML = renderParseTreeSvg(astToVisualTree(ast), 'Abstract Syntax Tree');
           semParseTreeEl.innerHTML = renderParseTreeSvg(synRes.tree, 'Concrete Parse Tree');
           const annotated = buildAnnotatedSemanticTree(ast);
           semAnnotatedTreeEl.innerHTML = renderParseTreeSvg(annotated, 'Annotated Parse Tree');
         } else {
           semParseTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before opening the semantic tree.</div></div>`;
+          semAstEl.innerHTML = semParseTreeEl.innerHTML;
           semAnnotatedTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before semantic annotation.</div></div>`;
         }
       }
@@ -2680,6 +2713,10 @@
       });
 
       runSemanticBtn.addEventListener('click', () => {
+        // Do not leave the trees of an earlier run on screen if this run fails.
+        [semParseTreeEl, semAstEl, semAnnotatedTreeEl].forEach((el) => {
+          el.innerHTML = '<div class="empty-state"><div class="empty-state-tag">No tree</div><div class="empty-state-text">Fix the error shown in the Unique Identifier tab, then run again.</div></div>';
+        });
         try {
           const lexRes = runPunjabiLexer(editorEl.value);
           lastLexResult = lexRes;
@@ -2731,9 +2768,10 @@
             return blocked('semantic errors', sem.errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`));
           }
           const icg = runICG(ast, sem);
-          icgRenderers.forEach((render, i) => {
-            icgTabPanes[i].firstElementChild.innerHTML = render(icg);
-            icgTabPanes[i].firstElementChild.scrollTop = 0;
+          Object.entries(icgRenderers).forEach(([name, render]) => {
+            const view = document.getElementById(`icgtab-pane-${name}`).firstElementChild;
+            view.innerHTML = render(icg);
+            view.scrollTop = 0;
           });
         } catch (error) {
           console.error('Intermediate code generation failed:', error);

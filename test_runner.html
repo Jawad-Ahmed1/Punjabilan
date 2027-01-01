@@ -247,6 +247,44 @@
         assert(icg.dag.commonSubexpressions.length === 2, 'Expected 2 common subexpressions');
       });
 
+      const expressionOf = (...lines) => {
+        const { ast, sem } = analyze(program(...lines));
+        assert(sem.passed, 'Semantic errors');
+        return runICG(ast, sem).expressions.pop();
+      };
+      const DECLARE = ['ank a = 1 mukya', 'ank b = 2 mukya', 'ank c = 3 mukya', 'ank d = 4 mukya'];
+
+      test('ICG: DAG of a + a * (b - c) + (b - c) * d is minimal', () => {
+        const { dag } = expressionOf(...DECLARE, 'chhapo a + a * (b - c) + (b - c) * d mukya');
+        assert(dag.treeSize === 13 && dag.nodes.length === 9, `tree ${dag.treeSize}, DAG ${dag.nodes.length}`);
+        assert(dag.nodes.filter(n => n.reused).map(n => n.label).join() === 'a,-', 'Expected a and b - c to be shared');
+      });
+
+      test('ICG: DAG never merges two calls or a global around a call', () => {
+        const fn = ['ank n = 1 mukya', 'kamm f():', '    n = n + 1 mukya', '    vapasi n mukya'];
+        const labels = expressionOf(...fn, 'chhapo n + f() + f() + n mukya').dag.nodes.map(n => n.label);
+        assert(labels.filter(l => l === 'call f').length === 2, 'Calls were merged');
+        assert(labels.filter(l => l === 'n').length === 2, 'n before and after the calls was merged');
+      });
+
+      const POSTFIX = {
+        'chhapo (a + b) * -c mukya': 'a b + c uminus *',
+        'chhapo a - b - c mukya': 'a b - c -',
+        'a = b * c + d mukya': 'a b c * d + =',
+        'chhapo na (a < b) jan c == d ate a != d mukya': 'a b < na c d == a d != ate jan'
+      };
+      for (const [source, expected] of Object.entries(POSTFIX)) {
+        test(`ICG: postfix of ${source}`, () => {
+          const got = expressionOf(...DECLARE, source).postfix.map(t => t.text).join(' ');
+          assert(got === expected, `Got ${got}`);
+        });
+      }
+
+      test('ICG: postfix of array elements and calls', () => {
+        const got = expressionOf('ank m[3] mukya', 'kamm jodo(ank a, ank b):', '    vapasi a + b mukya', 'm[1] = jodo(m[0], 2) mukya').postfix.map(t => t.text).join(' ');
+        assert(got === 'm 1 [] m 0 [] 2 call jodo/2 =', `Got ${got}`);
+      });
+
       test('ICG: triples keep user variables that start with t as names', () => {
         const icg = checkOutput(program('ank total = 1 + 2 mukya', 'chhapo total mukya'));
         assert(icg.triples.find(t => t.op === 'print').arg1 === 'total', 'total was replaced by a triple number');
@@ -298,6 +336,13 @@
           assert(lex.summary.errors === 0, `Lexical errors: ${lex.errors.map(e => e.message).join('; ')}`);
           parseWithAll(ex.code).forEach(r => assert(r.accepted, `${r.name} failed: ${r.errorMsg}`));
           const icg = checkOutput(ex.code, undefined, [21]);
+          // Reading postfix with a stack must rebuild exactly the syntax tree.
+          for (const e of icg.expressions) {
+            const shape = (t) => [t.label, ...t.children.map(shape)];
+            const stack = [];
+            e.postfix.forEach(t => stack.push([t.text.replace(/^(call .*)\/\d+$/, '$1'), ...stack.splice(stack.length - t.operands, t.operands)]));
+            assert(stack.length === 1 && JSON.stringify(stack[0]) === JSON.stringify(shape(e.tree)), `Line ${e.line}: postfix does not match the tree`);
+          }
           row.status = 'PASS';
           row.detail = `Tokens=${lex.tokens.length}, TAC=${icg.metrics.originalCount}, Optimized=${icg.metrics.finalCount}`;
         });

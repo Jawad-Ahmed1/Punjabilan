@@ -1,7 +1,8 @@
 /**
  * PunjabiLang Phase 4: Intermediate Code Generation & Optimization
  * Implements:
- * - Three Address Code (TAC) for every PunjabiLang statement
+ * - Tree forms for each expression: syntax tree and minimal DAG
+ * - Linear forms: postfix notation and Three Address Code (TAC)
  * - Quadruples, Triples, Indirect Triples (built from the same instructions)
  * - Backpatching (truelist / falselist / nextlist / breaklist / continuelist)
  * - DAG construction per basic block & Common Subexpression Elimination
@@ -186,6 +187,104 @@
     return { trips };
   }
   const MAX_UNROLL_TRIPS = 1000;
+
+  // =========================================================================
+  // Expression representations: syntax tree, minimal DAG, postfix notation
+  // =========================================================================
+  // Every expression in the program in source order. Assignments include the
+  // target, so 'x = a + b' is a tree with '=' at the root.
+  function buildExpressions(ast) {
+    const out = [];
+    const add = (line, label, tree) => out.push({
+      line, label, tree, dag: buildExpressionDAG(tree), postfix: toPostfix(tree),
+      isSimple: tree.children.every(c => c.children.length === 0) && (tree.label === '=' || tree.children.length === 0)
+    });
+    const assign = (target, value) => ({ label: '=', children: [target, toTree(value)] });
+    const variable = (s) => toTree({ ...s, kind: 'Identifier' });
+
+    function visit(stmts) {
+      for (const s of stmts) {
+        switch (s.kind) {
+          case 'VarDecl': if (s.init) add(s.line, 'assignment', assign(variable(s), s.init)); break;
+          case 'AssignStmt': add(s.line, 'assignment', assign(variable(s), s.value)); break;
+          case 'ArrayAssign': add(s.line, 'assignment', assign(toTree({ ...s, kind: 'ArrayAccess' }), s.value)); break;
+          case 'PrintStmt': add(s.line, 'chhapo', toTree(s.expr)); break;
+          case 'ReturnStmt': if (s.expr) add(s.line, 'vapasi', toTree(s.expr)); break;
+          case 'CallStmt': add(s.line, 'call', toTree(s.call)); break;
+          case 'IfStmt':
+            add(s.line, 'je condition', toTree(s.condition));
+            visit(s.thenBody);
+            s.elifBranches.forEach(b => { add(b.line, 'nahin_ta_je condition', toTree(b.condition)); visit(b.body); });
+            visit(s.elseBody);
+            break;
+          case 'WhileStmt': add(s.line, 'jadon_tak condition', toTree(s.condition)); visit(s.body); break;
+          case 'DoWhileStmt': visit(s.body); add(s.condition.line, 'jadon_tak condition', toTree(s.condition)); break;
+          case 'ForStmt':
+            if (!s.iterable) { add(s.line, 'har start', toTree(s.start)); add(s.line, 'har end', toTree(s.end)); }
+            visit(s.body);
+            break;
+          case 'SwitchStmt':
+            add(s.line, 'chuno value', toTree(s.expr));
+            bodiesOf(s).forEach(visit);
+            break;
+          case 'FuncDecl': visit(s.body); break;
+        }
+      }
+    }
+    visit(ast.body);
+    return out;
+  }
+
+  // Abstract syntax tree of one expression: { label, children }. `changeable`
+  // marks globals, whose value a function call may change.
+  function toTree(n) {
+    const leaf = (label, changeable) => ({ label, children: [], changeable: Boolean(changeable) });
+    const isGlobal = n.sym && n.sym.frame === 'global';
+    switch (n.kind) {
+      case 'Literal': return leaf(String(n.raw));
+      case 'Identifier': return leaf(nameOf(n), isGlobal);
+      case 'ArrayAccess': return { label: '[]', children: [leaf(nameOf(n), isGlobal), toTree(n.index)] };
+      case 'CallExpr': return { label: `call ${n.name}`, children: n.args.map(toTree), isCall: true };
+      case 'UnaryExpr': return { label: n.op === '-' ? 'uminus' : n.op, children: [toTree(n.operand)] };
+      default: return {
+        label: n.op,
+        children: [toTree(n.left), toTree(n.right)],
+        commutes: n.op === '*' || (n.op === '+' && n.inferredType !== 'likhat')
+      };
+    }
+  }
+
+  // Value-number method: a node that already exists is reused, which makes the
+  // DAG the smallest form of the tree. Two calls are never the same node.
+  function buildExpressionDAG(tree) {
+    const nodes = [];
+    const known = new Map();
+    let calls = 0;
+    let treeSize = 0;
+    function visit(t) {
+      treeSize++;
+      const children = t.children.map(visit);
+      if (t.isCall) calls++;
+      const operands = t.commutes ? [...children].sort() : children;
+      const key = JSON.stringify([t.label, operands, t.isCall || t.changeable ? calls : 0]);
+      if (known.has(key)) return known.get(key);
+      const number = nodes.length + 1;
+      nodes.push({ number, label: t.label, children, reused: false });
+      known.set(key, number);
+      return number;
+    }
+    visit(tree);
+    const parents = nodes.flatMap(n => n.children);
+    nodes.forEach(n => { n.reused = parents.filter(p => p === n.number).length > 1; });
+    return { nodes, treeSize };
+  }
+
+  // Operands first, then the operator. A call shows how many arguments it takes.
+  function toPostfix(tree) {
+    const tokens = tree.children.flatMap(toPostfix);
+    tokens.push({ isCall: Boolean(tree.isCall), name: tree.label, text: tree.isCall ? `${tree.label}/${tree.children.length}` : tree.label, operands: tree.children.length });
+    return tokens;
+  }
 
   // =========================================================================
   // Code generation with backpatching
@@ -609,6 +708,7 @@
       baseAddr: BASE_ADDR,
       temporaries,
       globals: [...globals],
+      expressions: buildExpressions(ast),
       tac,
       ...representations,
       backpatching: {
