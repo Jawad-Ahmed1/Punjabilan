@@ -736,6 +736,28 @@
     [data-theme="dark"] .status-banner, [data-theme="dark"] .success-state { background: #153b2e; }
     [data-theme="dark"] .error-card { background: #401f29; }
 
+    /* Phase 4: Intermediate Code */
+    #icg-tabs-panel .tab-bar { overflow-x: auto; }
+    #icg-tabs-panel .tab-btn { padding-left: 11px; padding-right: 11px; white-space: nowrap; }
+    #icg-tabs-panel .tab-btn[aria-selected="true"] { color: var(--brand-blue); border-bottom-color: var(--brand-blue); }
+    .icg-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .icg-scroll > * { flex-shrink: 0; }
+    .icg-scroll .status-banner { margin: 8px 0 0; }
+    .icg-scroll .icg-card { flex: 0 0 auto; min-width: 0; height: auto; }
+    .icg-note { margin-top: 8px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+    .icg-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; align-items: start; }
+    .icg-table, .icg-dag { overflow-x: auto; }
+    .icg-dag { padding: 10px; }
+    .icg-dag svg { display: block; margin: 0 auto; }
+    .icg-code { padding: 8px 0; overflow-x: auto; font: 13px/1.65 var(--font-mono); color: var(--ink); }
+    .icg-line { display: flex; gap: 14px; padding: 0 12px; white-space: pre; }
+    .icg-addr { color: var(--ink-muted); user-select: none; }
+    .icg-jump > :last-child { color: var(--brand-orange); }
+    .icg-label > :last-child { color: var(--brand-blue); font-weight: 600; }
+    .icg-list { margin: 0; padding: 10px 14px 10px 30px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
+    .icg-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; font: 12px var(--font-mono); }
+    .icg-chips span { padding: 2px 8px; border: 1px solid var(--border); border-radius: 3px; }
+
     .table-scroll {
       flex: 1;
       min-height: 0;
@@ -1096,9 +1118,11 @@
     }
     .syntax-controls.visible ~ .tabs-panel { grid-row: 2; }
     .syntax-controls.visible ~ #lexical-tabs-panel,
-    .syntax-controls.visible ~ #semantic-tabs-panel { display: none; }
+    .syntax-controls.visible ~ #semantic-tabs-panel,
+    .syntax-controls.visible ~ #icg-tabs-panel { display: none; }
     .syntax-controls:not(.visible) ~ #lexical-tabs-panel,
-    .syntax-controls:not(.visible) ~ #semantic-tabs-panel { grid-row: 1 / 3; }
+    .syntax-controls:not(.visible) ~ #semantic-tabs-panel,
+    .syntax-controls:not(.visible) ~ #icg-tabs-panel { grid-row: 1 / 3; }
     .editor-panel .panel-titlebar { min-height: 48px; padding: 8px 12px; }
     .editor-panel .panel-title { min-width: 0; flex-wrap: wrap; }
     .editor-panel .select-control { max-width: 220px; }
@@ -1264,58 +1288,60 @@
       --brand-orange: #ce9178;
       --brand-pink: #d16969;
     }
+    :root { --accent-text: #4fc1ff; }
+    [data-theme="light"] { --accent-text: #0b62a8; }
     html, body { background: var(--bg-base); color: var(--ink); }
     [data-theme="dark"] .sidebar { background: #252526; border-bottom-color: #3c3c3c; }
-    .sidebar-brand { background: #252526; border-color: #3c3c3c; }
-    .brand-title { color: #4fc1ff; }
-    .brand-subtitle, .nav-section-label, .sidebar-footer { color: #858585; }
-    .nav-item { color: #cccccc; border-radius: 0; }
-    .nav-item:hover:not(.disabled):not(.active) { background: #2a2d2e; color: #ffffff; }
-    .nav-item.active, .nav-item:nth-child(2).active, .nav-item:nth-child(3).active { color: #ffffff; background: #37373d; border-bottom-color: #007acc; box-shadow: none; }
-    .main-area { background: #1e1e1e; }
-    .header-bar { background: #1e1e1e; border-color: #3c3c3c; }
-    .breadcrumb { color: #ffffff; }
-    .header-desc { color: #858585; }
-    .phase-badge { color: #4fc1ff; background: #1f3342; border-color: #007acc; }
-    .workspace-content { background: #181818; }
-    .editor-panel, .tabs-panel, .syntax-controls { background: #1e1e1e; border-color: #3c3c3c; box-shadow: none; }
+    .sidebar-brand { background: var(--bg-sidebar); border-color: var(--border); }
+    .brand-title { color: var(--accent-text); }
+    .brand-subtitle, .nav-section-label, .sidebar-footer { color: var(--ink-muted); }
+    .nav-item { color: var(--ink); border-radius: 0; }
+    .nav-item:hover:not(.disabled):not(.active) { background: var(--bg-hover); color: var(--ink); }
+    .nav-item.active, .nav-item:nth-child(2).active, .nav-item:nth-child(3).active { color: var(--ink); background: var(--bg-elevated); border-bottom-color: #007acc; box-shadow: none; }
+    .main-area { background: var(--bg-base); }
+    .header-bar { background: var(--bg-base); border-color: var(--border); }
+    .breadcrumb { color: var(--ink); }
+    .header-desc { color: var(--ink-muted); }
+    .phase-badge { color: var(--accent-text); background: color-mix(in srgb, #007acc 20%, var(--bg-base)); border-color: #007acc; }
+    .workspace-content { background: var(--bg-canvas); }
+    .editor-panel, .tabs-panel, .syntax-controls { background: var(--bg-base); border-color: var(--border); box-shadow: none; }
     .editor-panel { border-top-color: #007acc; }
     .tabs-panel { border-top-color: #c586c0; }
-    .panel-titlebar, .tab-bar, .dfa-sim-toolbar { background: #252526; border-color: #3c3c3c; }
-    .panel-title, .tab-btn { color: #cccccc; }
-    .tab-btn:hover { background: #2a2d2e; color: #ffffff; }
-    .tab-btn[aria-selected="true"] { color: #4fc1ff; border-bottom-color: #007acc; }
-    .tab-count { color: #d4d4d4; background: #333333; border-color: #555555; }
+    .panel-titlebar, .tab-bar, .dfa-sim-toolbar { background: var(--bg-sidebar); border-color: var(--border); }
+    .panel-title, .tab-btn { color: var(--ink); }
+    .tab-btn:hover { background: var(--bg-hover); color: var(--ink); }
+    .tab-btn[aria-selected="true"] { color: var(--accent-text); border-bottom-color: #007acc; }
+    .tab-count { color: var(--ink); background: var(--bg-elevated); border-color: var(--border); }
     .tab-btn[aria-selected="true"] .tab-count { background: #007acc; border-color: #007acc; color: #ffffff; }
-    .file-pill, .select-control, .btn-muted { color: #cccccc; background: #2d2d30; border-color: #555555; }
-    .select-control option { background: #252526; color: #d4d4d4; }
+    .file-pill, .select-control, .btn-muted { color: var(--ink); background: var(--bg-elevated); border-color: var(--border); }
+    .select-control option { background: var(--bg-sidebar); color: var(--ink); }
     .btn-primary { background: #0e639c; border-color: #1177bb; }
     .btn-primary:hover { background: #1177bb; }
-    .line-numbers { background: #1e1e1e; border-color: #333333; color: #858585; }
-    .code-textarea, .code-highlight { background: #1e1e1e; }
+    .line-numbers { background: var(--bg-base); border-color: var(--bg-elevated); color: var(--ink-muted); }
+    .code-textarea, .code-highlight { background: var(--bg-base); }
     .code-highlight .hl-keyword { color: #c586c0; }
     .code-highlight .hl-identifier { color: #9cdcfe; }
     .code-highlight .hl-number { color: #b5cea8; }
     .code-highlight .hl-string, .code-highlight .hl-char { color: #ce9178; }
-    .code-highlight .hl-operator { color: #d4d4d4; }
-    .code-highlight .hl-delimiter { color: #d4d4d4; }
+    .code-highlight .hl-operator { color: var(--ink); }
+    .code-highlight .hl-delimiter { color: var(--ink); }
     .code-highlight .hl-terminator { color: #4ec9b0; }
     .code-highlight .hl-comment { color: #6a9955; }
-    table.data-table thead { background: #252526; }
-    table.data-table th { color: #858585; border-color: #3c3c3c; }
-    table.data-table td { border-color: #2b2b2b; }
-    table.data-table tbody tr:hover { background: #2a2d2e; }
-    .empty-state, .summary-section, .summary-stat, .summary-hero { background: #1e1e1e; border-color: #3c3c3c; }
+    table.data-table thead { background: var(--bg-sidebar); }
+    table.data-table th { color: var(--ink-muted); border-color: var(--border); }
+    table.data-table td { border-color: var(--border-subtle); }
+    table.data-table tbody tr:hover { background: var(--bg-hover); }
+    .empty-state, .summary-section, .summary-stat, .summary-hero { background: var(--bg-base); border-color: var(--border); }
     .summary-hero { border-left-color: #007acc; }
-    .summary-section h3 { background: #252526; border-color: #3c3c3c; }
-    .status-banner, .success-state { background: #1e3529; border-color: #3c3c3c; border-left-color: #4ec9b0; }
-    .error-card { background: #351f22; border-color: #3c3c3c; border-left-color: #f14c4c; }
-    .workspace-divider::before { background: #3c3c3c; }
+    .summary-section h3 { background: var(--bg-sidebar); border-color: var(--border); }
+    .status-banner, .success-state { background: color-mix(in srgb, #4ec9b0 18%, var(--bg-base)); border-color: var(--border); border-left-color: #4ec9b0; }
+    .error-card { background: color-mix(in srgb, #f14c4c 12%, var(--bg-base)); border-color: var(--border); border-left-color: #f14c4c; }
+    .workspace-divider::before { background: var(--border); }
     .workspace-divider:hover::before, .workspace-divider.is-dragging::before { background: #007acc; }
-    .dfa-progress { background: #333333; }
-    .severity-tag { color: #4fc1ff; }
-    .viz-viewport { background: #1e1e1e; border-color: #3c3c3c; }
-    .viz-toolbar { background: #252526; border-color: #3c3c3c; }
+    .dfa-progress { background: var(--bg-elevated); }
+    .severity-tag { color: var(--bg-base); }
+    .viz-viewport { background: var(--bg-base); border-color: var(--border); }
+    .viz-toolbar { background: var(--bg-sidebar); border-color: var(--border); }
     .tree-viewport { display: flex; flex-direction: column; height: 100%; min-height: 360px; overflow: hidden; border: 1px solid var(--border); }
     .tree-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; flex-shrink: 0; }
     .tree-scroll-canvas { flex: 1; overflow: auto; padding: 18px; }
@@ -1337,7 +1363,8 @@
     [data-theme="light"] .sidebar, [data-theme="light"] .sidebar-brand { background: var(--bg-sidebar); }
     [data-theme="light"] .main-area, [data-theme="light"] .header-bar, [data-theme="light"] .editor-panel, [data-theme="light"] .tabs-panel, [data-theme="light"] .code-textarea, [data-theme="light"] .code-highlight { background: var(--bg-base); color: var(--ink); }
     [data-theme="light"] .panel-titlebar, [data-theme="light"] .tab-bar { background: var(--bg-sidebar); }
-    [data-theme="light"] .code-textarea { caret-color: var(--ink); }
+    [data-theme="light"] .editor-body .code-textarea { caret-color: var(--ink); }
+    [data-theme="light"] .code-highlight .hl-keyword { color:#7c3aed; } [data-theme="light"] .code-highlight .hl-identifier { color:#0369a1; } [data-theme="light"] .code-highlight .hl-number { color:#b45309; } [data-theme="light"] .code-highlight .hl-string, [data-theme="light"] .code-highlight .hl-char { color:#15803d; } [data-theme="light"] .code-highlight .hl-terminator { color:#be185d; } [data-theme="light"] .code-highlight .hl-comment { color:#5f6b7a; }
     [data-theme="monokai"] .code-highlight .hl-keyword { color:#f92672; } [data-theme="monokai"] .code-highlight .hl-identifier { color:#a6e22e; } [data-theme="monokai"] .code-highlight .hl-number { color:#ae81ff; } [data-theme="monokai"] .code-highlight .hl-string { color:#e6db74; } [data-theme="monokai"] .code-highlight .hl-comment { color:#75715e; }
     [data-theme="dracula"] .code-highlight .hl-keyword { color:#ff79c6; } [data-theme="dracula"] .code-highlight .hl-identifier { color:#8be9fd; } [data-theme="dracula"] .code-highlight .hl-number { color:#bd93f9; } [data-theme="dracula"] .code-highlight .hl-string { color:#f1fa8c; } [data-theme="dracula"] .code-highlight .hl-comment { color:#6272a4; }
     [data-theme="solarized"] .code-highlight .hl-keyword { color:#859900; } [data-theme="solarized"] .code-highlight .hl-identifier { color:#268bd2; } [data-theme="solarized"] .code-highlight .hl-number { color:#d33682; } [data-theme="solarized"] .code-highlight .hl-string { color:#2aa198; } [data-theme="solarized"] .code-highlight .hl-comment { color:#586e75; }
@@ -1375,14 +1402,11 @@
           </span>
           <span class="nav-label">Semantic Analyzer</span>
         </li>
-        <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Intermediate Code">
+        <li id="nav-icg" class="nav-item" tabindex="0" title="Intermediate Code">
           <span class="nav-step" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 6.5h6M5 9.5h4"/></svg>
           </span>
           <span class="nav-label">Intermediate Code</span>
-          <span class="nav-lock" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 7V5a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm2-2v2h4V5a2 2 0 1 0-4 0z"/></svg>
-          </span>
         </li>
         <li class="nav-item disabled" aria-disabled="true" data-tooltip="Complete previous phase first" title="Code Generator">
           <span class="nav-step" aria-hidden="true">
@@ -1405,7 +1429,7 @@
       </ul>
 
       <div class="sidebar-footer">
-        Teaching Edition &bull; Phases 1–3 Active
+        Teaching Edition &bull; Phases 1–4 Active
       </div>
     </aside>
 
@@ -1456,6 +1480,9 @@
               </button>
               <button id="run-semantic-btn" class="btn btn-primary" type="button" style="display: none;">
                 <span aria-hidden="true">▶</span> Run Semantic
+              </button>
+              <button id="run-icg-btn" class="btn btn-primary" type="button" style="display: none;">
+                <span aria-hidden="true">▶</span> Generate Code
               </button>
               <button id="reset-btn" class="btn btn-muted" type="button">
                 <span aria-hidden="true">⟳</span> Reset
@@ -1694,6 +1721,31 @@
             </div>
           </div>
         </section>
+
+        <!-- Phase 4: Intermediate Code Tabs Panel -->
+        <section id="icg-tabs-panel" class="tabs-panel" aria-label="Intermediate Code Output">
+          <div class="tab-bar" role="tablist" aria-label="Intermediate Code Views">
+            <button id="icgtab-btn-tac" class="tab-btn" role="tab" aria-selected="true" aria-controls="icgtab-pane-tac" type="button">TAC</button>
+            <button id="icgtab-btn-quads" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-quads" type="button">Quadruples</button>
+            <button id="icgtab-btn-triples" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-triples" type="button">Triples</button>
+            <button id="icgtab-btn-indirect" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-indirect" type="button">Indirect Triples</button>
+            <button id="icgtab-btn-backpatch" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-backpatch" type="button">Backpatching</button>
+            <button id="icgtab-btn-dag" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-dag" type="button">DAG</button>
+            <button id="icgtab-btn-loops" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-loops" type="button">Loops</button>
+            <button id="icgtab-btn-optimized" class="tab-btn" role="tab" aria-selected="false" aria-controls="icgtab-pane-optimized" type="button">Optimized</button>
+          </div>
+
+          <div class="tab-content-area">
+            <div id="icgtab-pane-tac" class="tab-pane active" role="tabpanel" aria-labelledby="icgtab-btn-tac"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-quads" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-quads"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-triples" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-triples"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-indirect" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-indirect"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-backpatch" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-backpatch"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-dag" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-dag"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-loops" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-loops"><div class="icg-scroll"></div></div>
+            <div id="icgtab-pane-optimized" class="tab-pane" role="tabpanel" aria-labelledby="icgtab-btn-optimized"><div class="icg-scroll"></div></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -1702,6 +1754,8 @@
   <script src="src/parser.js"></script>
   <script src="src/semantic.js"></script>
   <script src="src/visualizations.js"></script>
+  <script src="src/icg.js"></script>
+  <script src="src/icg-view.js"></script>
   <script src="src/examples.js"></script>
 
   <script>
@@ -1711,9 +1765,11 @@
       const { KEYWORD_DOCS, runPunjabiLexer } = window.PunjabiLexer;
       const {
         EOF, mapTokensForParser, runLL1Parser, runRecursiveDescent,
-        runOperatorPrecedence, runLRParser, buildAST, astToVisualTree
+        runOperatorPrecedence, runLRParser, buildAST, astLabel, astChildren
       } = window.PunjabiParser;
-      const { runSemanticAnalyzer } = window.PunjabiSemantic;
+      const { runSemanticAnalyzer, exprToString } = window.PunjabiSemantic;
+      const { runICG } = window.PunjabiICG;
+      const icgRenderers = window.PunjabiICGView.renderers;
       const { EXAMPLES, SAMPLES } = window.PunjabiExamples;
 
       const { escapeHtml } = window.PunjabiViz;
@@ -1873,7 +1929,8 @@
           node.children.forEach((c, idx) => {
             sum += measure(c) + (idx > 0 ? 16 : 0);
           });
-          node._w = Math.max(76, sum);
+          node._childW = sum;
+          node._w = Math.max(76, sum, node.label.length * 7.5 + 18); // a long label also needs room
           return node._w;
         }
 
@@ -1883,7 +1940,7 @@
           node._y = 36 + depth * 72;
           if (node._y > maxY) maxY = node._y;
           if (!node.children || node.children.length === 0) return;
-          let curX = xCenter - node._w / 2;
+          let curX = xCenter - node._childW / 2;
           node.children.forEach((c) => {
             assign(c, curX + c._w / 2, depth + 1);
             curX += c._w + 16;
@@ -1920,6 +1977,7 @@
       const navLexical = document.getElementById('nav-lexical');
       const navSyntax = document.getElementById('nav-syntax');
       const navSemantic = document.getElementById('nav-semantic');
+      const navIcg = document.getElementById('nav-icg');
       const headerBreadcrumb = document.getElementById('header-breadcrumb');
       const headerPhaseBadge = document.getElementById('header-phase-badge');
       const headerDesc = document.getElementById('header-desc');
@@ -1931,6 +1989,7 @@
       const runLexerBtn = document.getElementById('run-lexer-btn');
       const runParserBtn = document.getElementById('run-parser-btn');
       const runSemanticBtn = document.getElementById('run-semantic-btn');
+      const runIcgBtn = document.getElementById('run-icg-btn');
       const resetBtn = document.getElementById('reset-btn');
 
       const syntaxControlsEl = document.getElementById('syntax-controls');
@@ -1941,6 +2000,7 @@
       const lexicalPanelEl = document.getElementById('lexical-tabs-panel');
       const syntaxPanelEl = document.getElementById('syntax-tabs-panel');
       const semanticPanelEl = document.getElementById('semantic-tabs-panel');
+      const icgPanelEl = document.getElementById('icg-tabs-panel');
       const workspaceEl = document.querySelector('.workspace-content');
       const workspaceDividerEl = document.getElementById('workspace-divider');
 
@@ -2012,6 +2072,10 @@
         document.getElementById('semtab-pane-parse-tree'),
         document.getElementById('semtab-pane-annotated-tree')
       ];
+
+      // Intermediate code tab elements (same order as icgRenderers)
+      const icgTabButtons = Array.from(icgPanelEl.querySelectorAll('.tab-btn'));
+      const icgTabPanes = Array.from(icgPanelEl.querySelectorAll('.tab-pane'));
 
       const countSemSymbolsEl = document.getElementById('count-sem-symbols');
       const countSemErrorsEl = document.getElementById('count-sem-errors');
@@ -2119,19 +2183,23 @@
         const isLex = phase === 'lexical';
         const isSyn = phase === 'syntax';
         const isSem = phase === 'semantic';
+        const isIcg = phase === 'icg';
 
         navLexical.classList.toggle('active', isLex);
         navSyntax.classList.toggle('active', isSyn);
         navSemantic.classList.toggle('active', isSem);
+        navIcg.classList.toggle('active', isIcg);
 
         lexicalPanelEl.classList.toggle('visible', isLex);
         syntaxPanelEl.classList.toggle('visible', isSyn);
         semanticPanelEl.classList.toggle('visible', isSem);
+        icgPanelEl.classList.toggle('visible', isIcg);
         syntaxControlsEl.classList.toggle('visible', isSyn);
 
         runLexerBtn.style.display = isLex ? 'inline-flex' : 'none';
         runParserBtn.style.display = isSyn ? 'inline-flex' : 'none';
         runSemanticBtn.style.display = isSem ? 'inline-flex' : 'none';
+        runIcgBtn.style.display = isIcg ? 'inline-flex' : 'none';
 
         if (isSyn) {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Syntax Analyzer';
@@ -2141,6 +2209,10 @@
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Semantic Analyzer';
           headerPhaseBadge.textContent = 'Phase 3 of 6';
           headerDesc.textContent = 'Validates declarations, scope, data type compatibility, SDD rules & activation records.';
+        } else if (isIcg) {
+          headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Intermediate Code';
+          headerPhaseBadge.textContent = 'Phase 4 of 6';
+          headerDesc.textContent = 'Generates TAC, quadruples, triples & backpatching, then optimizes the code.';
         } else {
           headerBreadcrumb.innerHTML = 'Compiler IDE <span>/</span> Lexical Analyzer';
           headerPhaseBadge.textContent = 'Phase 1 of 6';
@@ -2151,6 +2223,7 @@
       navLexical.addEventListener('click', () => switchPhase('lexical'));
       navSyntax.addEventListener('click', () => switchPhase('syntax'));
       navSemantic.addEventListener('click', () => switchPhase('semantic'));
+      navIcg.addEventListener('click', () => switchPhase('icg'));
 
       // Parser Category -> Parser Method Options
       function updateParserOptions() {
@@ -2260,6 +2333,7 @@
       const activateLexTab = bindTabGroup(lexTabButtons, lexTabPanes);
       const activateSynTab = bindTabGroup(synTabButtons, synTabPanes);
       const activateSemTab = bindTabGroup(semTabButtons, semTabPanes);
+      bindTabGroup(icgTabButtons, icgTabPanes);
 
       synTabButtons[4].addEventListener('click', () => {
         requestAnimationFrame(() => {
@@ -2502,55 +2576,18 @@
         });
       }
 
-      function buildAnnotatedSemanticTree(node, sem) {
-        if (!node) return null;
-        const symbols = sem.symbolTable || [];
-        const findSymbol = (name) => symbols.find((item) => item.name === name);
-        const exprType = (n) => {
-          if (!n) return '—';
-          if (n.kind === 'Literal') {
-            if (typeof n.raw === 'number') return String(n.raw).includes('.') ? 'dasham' : 'ank';
-            if (n.raw === 'sach' || n.raw === 'jhooth') return 'sach_jhooth';
-            if (String(n.raw).startsWith('"')) return 'likhat';
-            if (String(n.raw).startsWith("'")) return 'akhar';
-          }
-          if (n.kind === 'Identifier') return findSymbol(n.name)?.type || 'undeclared';
-          if (['RelExpr', 'LogicalExpr'].includes(n.kind)) return 'sach_jhooth';
-          if (n.kind === 'BinaryExpr') {
-            const l = exprType(n.left), r = exprType(n.right);
-            return l === 'dasham' || r === 'dasham' ? 'dasham' : (l === 'ank' && r === 'ank' ? 'ank' : 'expression');
-          }
-          return n.dataType || n.type || '—';
+      // Uses the types and symbols that Phase 3 stored on the AST.
+      function buildAnnotatedSemanticTree(node) {
+        const notes = [];
+        const type = node.inferredType || node.returnType || (node.sym && node.sym.type);
+        if (type) notes.push(`type=${type}`);
+        if (node.kind === 'Identifier' && node.sym) notes.push(`value=${node.sym.valuePreview}`);
+        else if (node.inferredType && node.kind !== 'Literal') notes.push(`value=${exprToString(node)}`);
+        if (node.sym) notes.push(`scope=${node.sym.scope}`);
+        return {
+          label: astLabel(node) + (notes.length ? ` [${notes.join('; ')}]` : ''),
+          children: astChildren(node).map(buildAnnotatedSemanticTree)
         };
-        const valueOf = (n) => {
-          if (!n) return '—';
-          if (n.kind === 'Literal') return String(n.raw);
-          if (n.kind === 'Identifier') return findSymbol(n.name)?.valuePreview || 'runtime value';
-          if (n.kind === 'BinaryExpr' || n.kind === 'RelExpr' || n.kind === 'LogicalExpr') return `${valueOf(n.left)} ${n.op} ${valueOf(n.right)}`;
-          return n.valuePreview || n.name || '—';
-        };
-        const scopeOf = (n) => n?.kind === 'Identifier' ? (findSymbol(n.name)?.scope || 'unknown') : (n?.scope || '—');
-        const labelOf = (n) => {
-          let base = n.kind || n.label || n.name || 'Node';
-          if (n.kind === 'Program') base = 'Program (shuru..khatam)';
-          if (n.kind === 'VarDecl') base = `VarDecl: ${n.dataType} ${n.name}`;
-          if (n.kind === 'AssignStmt') base = `Assign: ${n.name}`;
-          if (n.kind === 'Identifier') base = n.name;
-          if (n.kind === 'Literal') base = String(n.raw);
-          const type = exprType(n), value = valueOf(n), scope = scopeOf(n);
-          return `${base} [type=${type}; value=${value}; scope=${scope}]`;
-        };
-        const children = [];
-        if (node.kind === 'Program') children.push(...(node.body || []));
-        else if (node.kind === 'VarDecl' && node.init) children.push(node.init);
-        else if (node.kind === 'AssignStmt') children.push(node.value);
-        else if (node.kind === 'PrintStmt' || node.kind === 'ReturnStmt') children.push(node.expr);
-        else if (node.kind === 'BinaryExpr' || node.kind === 'RelExpr' || node.kind === 'LogicalExpr') children.push(node.left, node.right);
-        else if (node.kind === 'ArrayAccess') children.push(node.index);
-        else if (node.kind === 'IfStmt') children.push(node.condition, ...(node.thenBody || []), ...(node.elseBody || []));
-        else if (node.kind === 'WhileStmt') children.push(node.condition, ...(node.body || []));
-        else if (node.kind === 'FuncDecl') children.push(...(node.body || []));
-        return { label: labelOf(node), children: children.filter(Boolean).map((child) => buildAnnotatedSemanticTree(child, sem)) };
       }
 
       function renderSemanticResults(sem, synRes, ast) {
@@ -2598,7 +2635,7 @@
 
         if (synRes && synRes.tree) {
           semParseTreeEl.innerHTML = renderParseTreeSvg(synRes.tree, 'Concrete Parse Tree');
-          const annotated = buildAnnotatedSemanticTree(ast, sem);
+          const annotated = buildAnnotatedSemanticTree(ast);
           semAnnotatedTreeEl.innerHTML = renderParseTreeSvg(annotated, 'Annotated Parse Tree');
         } else {
           semParseTreeEl.innerHTML = `<div class="empty-state"><div class="empty-state-tag">Waiting for Syntax</div><div class="empty-state-text">Run Syntax Analysis before opening the semantic tree.</div></div>`;
@@ -2660,11 +2697,47 @@
           const ast = buildAST(lexRes.tokens, lexRes.lines);
           const sem = runSemanticAnalyzer(ast);
           renderSemanticResults(sem, synRes, ast);
-          activateSemTab(sem.summary.errors > 0 ? 1 : 0);
+          activateSemTab(0);
         } catch (error) {
           console.error('Semantic Analysis failed:', error);
           semStatusBannerEl.innerHTML = `<div class="status-banner" style="border-left-color:#f14c4c;background:#351f22;"><span class="severity-tag">RUNTIME ERROR</span><span>Semantic Analysis could not complete: ${escapeHtml(error?.message || String(error))}</span></div>`;
           activateSemTab(0);
+        }
+      });
+
+      function showIcgMessage(tag, text) {
+        icgTabPanes.forEach((pane) => {
+          pane.firstElementChild.innerHTML = `<div class="empty-state"><div class="empty-state-tag">${escapeHtml(tag)}</div><div class="empty-state-text">${text}</div></div>`;
+        });
+      }
+      showIcgMessage('Intermediate Code', 'Click <strong>▶ Generate Code</strong> to run Phases 1 to 4 on the program.');
+
+      runIcgBtn.addEventListener('click', () => {
+        try {
+          const blocked = (phase, messages) => {
+            showIcgMessage('Blocked', `Fix the ${phase} first:<br><br>${messages.slice(0, 5).map(escapeHtml).join('<br>')}`);
+          };
+          const lexRes = runPunjabiLexer(editorEl.value);
+          lastLexResult = lexRes;
+          if (lexRes.tokens.length === 0) return showIcgMessage('Empty', 'Write a program in the editor first.');
+          if (lexRes.summary.errors > 0) {
+            return blocked('lexical errors', lexRes.errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`));
+          }
+          const synRes = runLL1Parser(mapTokensForParser(lexRes.tokens));
+          if (!synRes.accepted) return blocked('syntax error', [synRes.errorMsg]);
+          const ast = buildAST(lexRes.tokens);
+          const sem = runSemanticAnalyzer(ast);
+          if (!sem.passed) {
+            return blocked('semantic errors', sem.errors.filter(e => e.severity === 'error').map(e => `Line ${e.line}: ${e.message}`));
+          }
+          const icg = runICG(ast, sem);
+          icgRenderers.forEach((render, i) => {
+            icgTabPanes[i].firstElementChild.innerHTML = render(icg);
+            icgTabPanes[i].firstElementChild.scrollTop = 0;
+          });
+        } catch (error) {
+          console.error('Intermediate code generation failed:', error);
+          showIcgMessage('Runtime Error', escapeHtml(error?.message || String(error)));
         }
       });
 
@@ -2674,7 +2747,7 @@
         updateLineNumbers();
       });
 
-      // Populate Sample Select with all 22 PunjabiLang examples
+      // Populate Sample Select with all PunjabiLang examples
       sampleSelect.innerHTML = EXAMPLES.map(ex => `<option value="${ex.id}">${escapeHtml(ex.title)}</option>`).join('');
 
       // Theme Toggle (Light / Dark Mode)

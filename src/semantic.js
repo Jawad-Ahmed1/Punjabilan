@@ -1,7 +1,11 @@
 /**
  * PunjabiLang Phase 3: Semantic Analyzer
  * Implements SDD-driven Symbol Table management, Scope Management,
- * Type Checking, Activation Record layout, and Semantic Error Reporting.
+ * Type Checking, function signature checks, Activation Record layout,
+ * and Semantic Error Reporting.
+ *
+ * It also annotates the AST for Phase 4: expressions get `inferredType`, and
+ * nodes that name a variable get `sym` (the resolved symbol table entry).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -26,7 +30,7 @@
   }
 
   function isAssignable(targetType, exprType) {
-    if (!targetType || !exprType || exprType === 'error') return true;
+    if (!targetType || !exprType || targetType === 'error' || exprType === 'error') return true;
     if (targetType === exprType) return true;
     if (targetType === 'dasham' && exprType === 'ank') return true; // widening int -> float
     return false;
@@ -38,6 +42,8 @@
       case 'Literal': return String(node.raw);
       case 'Identifier': return node.name;
       case 'ArrayAccess': return `${node.name}[${exprToString(node.index)}]`;
+      case 'CallExpr': return `${node.name}(${node.args.map(exprToString).join(', ')})`;
+      case 'UnaryExpr': return node.op === 'na' ? `na ${exprToString(node.operand)}` : `-${exprToString(node.operand)}`;
       case 'BinaryExpr':
       case 'RelExpr':
       case 'LogicalExpr':
@@ -46,625 +52,674 @@
     }
   }
 
+  // True when control can never run past the end of these statements.
+  function alwaysReturns(stmts) {
+    for (const s of stmts) {
+      switch (s.kind) {
+        case 'ReturnStmt': return true;
+        case 'BreakStmt':
+        case 'ContinueStmt': return false;
+        case 'IfStmt':
+          if (s.elseBody.length > 0 && [s.thenBody, s.elseBody, ...s.elifBranches.map(b => b.body)].every(alwaysReturns)) return true;
+          if (hasBreak([s]) || hasContinue([s])) return false;
+          break;
+        case 'SwitchStmt': {
+          const bodies = s.cases.map(c => c.body);
+          if (s.defaultBody && [...bodies, s.defaultBody].every(b => alwaysReturns(b) && !hasBreak(b))) return true;
+          break;
+        }
+        case 'DoWhileStmt':
+          if (alwaysReturns(s.body) && !hasBreak(s.body)) return true;
+          break;
+      }
+    }
+    return false;
+  }
+
+  // 'roko' / 'agla' that leaves these statements (not one owned by an inner loop).
+  function hasBreak(stmts) { return hasJump(stmts, 'BreakStmt', false); }
+  function hasContinue(stmts) { return hasJump(stmts, 'ContinueStmt', true); }
+  function hasJump(stmts, kind, throughSwitch) {
+    return stmts.some(s => {
+      if (s.kind === kind) return true;
+      if (s.kind === 'IfStmt') return [s.thenBody, s.elseBody, ...s.elifBranches.map(b => b.body)].some(b => hasJump(b, kind, throughSwitch));
+      if (s.kind === 'SwitchStmt' && throughSwitch) return [...s.cases.map(c => c.body), s.defaultBody || []].some(b => hasJump(b, kind, throughSwitch));
+      return false;
+    });
+  }
+
+  // A 'kamm' has no written return type, so it is inferred from its 'vapasi'
+  // statements. Functions may call each other (or themselves) before their type
+  // is known, so the analysis repeats until the types stop changing.
   function runSemanticAnalyzer(ast) {
+    const returnTypes = new Map();
+    let result = analyze(ast, returnTypes);
+    for (let round = 0; round < 50; round++) {
+      let changed = false;
+      for (const [name, type] of result.inferredReturns) {
+        if (type !== null && returnTypes.get(name) !== type) { returnTypes.set(name, type); changed = true; }
+      }
+      if (!changed) {
+        // Only endlessly recursive functions are still unknown here.
+        for (const [name, type] of result.inferredReturns) {
+          if (type === null && !returnTypes.has(name)) { returnTypes.set(name, 'ank'); changed = true; }
+        }
+      }
+      if (!changed) break;
+      result = analyze(ast, returnTypes);
+    }
+    delete result.inferredReturns;
+    return result;
+  }
+
+  function analyze(ast, returnTypes) {
     const errors = [];
     const symbolTable = [];
     const sddTrace = [];
-    const scopeStack = [{ name: 'global', symbols: new Map(), nextOffset: 0 }];
+    const scopeStack = [{ name: 'global', symbols: new Map() }];
     const activationRecords = {
       global: { frameName: 'global', totalBytes: 0, entries: [] }
     };
+    const functions = new Map(); // name -> FuncDecl, known before any body is checked
+    const inferredReturns = new Map();
+    const irNames = new Set();
+    const counts = { undeclared: 0, duplicate: 0, type: 0, array: 0, call: 0, control: 0 };
 
-    let inFunction = null;
-    let undeclaredCount = 0;
-    let duplicateCount = 0;
-    let typeMismatchCount = 0;
-    let arrayErrorCount = 0;
+    let currentFunction = null;
+    const jumpTargets = []; // enclosing 'loop' / 'switch' constructs
 
-    function currentScope() {
-      return scopeStack[scopeStack.length - 1];
+    function report(counter, errorType, line, target, message, fix) {
+      counts[counter]++;
+      errors.push({ severity: 'error', errorType, line, target, message, fix });
+    }
+    function warn(errorType, line, target, message, fix) {
+      errors.push({ severity: 'warning', errorType, line, target, message, fix });
+    }
+    function trace(line, production, rule) {
+      sddTrace.push({ line, production, rule });
     }
 
     function lookupSymbol(name) {
       for (let i = scopeStack.length - 1; i >= 0; i--) {
-        if (scopeStack[i].symbols.has(name)) {
-          return scopeStack[i].symbols.get(name);
-        }
+        if (scopeStack[i].symbols.has(name)) return scopeStack[i].symbols.get(name);
       }
       return null;
     }
 
     function addSymbol(entry) {
-      const sc = currentScope();
-      if (sc.symbols.has(entry.name)) {
-        duplicateCount++;
-        errors.push({
-          severity: 'error',
-          errorType: 'Duplicate Declaration',
-          line: entry.lineDeclared,
-          target: entry.name,
-          message: `Identifier '${entry.name}' is already declared in scope '${sc.name}' (first declared at line ${sc.symbols.get(entry.name).lineDeclared}).`,
-          fix: `Rename '${entry.name}' or remove the duplicate declaration.`
-        });
-        return null;
+      const sc = scopeStack[scopeStack.length - 1];
+      const clash = sc.symbols.get(entry.name);
+      if (clash) {
+        report('duplicate', 'Duplicate Declaration', entry.lineDeclared, entry.name,
+          `Identifier '${entry.name}' is already declared in scope '${sc.name}' (first declared at line ${clash.lineDeclared}).`,
+          `Rename '${entry.name}' or remove the duplicate declaration.`);
+        return clash;
       }
 
-      const frameKey = inFunction ? `kamm:${inFunction}` : 'global';
+      const frameKey = currentFunction ? `kamm:${currentFunction.name}` : 'global';
       if (!activationRecords[frameKey]) {
         activationRecords[frameKey] = { frameName: frameKey, totalBytes: 0, entries: [] };
       }
-      const offset = activationRecords[frameKey].totalBytes;
-      activationRecords[frameKey].totalBytes += entry.sizeBytes;
+      const frame = activationRecords[frameKey];
 
-      const fullEntry = {
-        ...entry,
-        scope: sc.name,
-        offset,
-        frame: frameKey
-      };
-      sc.symbols.set(entry.name, fullEntry);
-      symbolTable.push(fullEntry);
-      activationRecords[frameKey].entries.push({
-        name: entry.name,
-        type: entry.type,
-        kind: entry.kind,
-        offset,
-        sizeBytes: entry.sizeBytes
-      });
-      return fullEntry;
+      // Intermediate code has no scopes, so a name that is declared again in
+      // another scope gets a unique suffix ('$' cannot appear in source names).
+      let irName = entry.name;
+      for (let n = 2; irNames.has(irName); n++) irName = `${entry.name}$${n}`;
+      irNames.add(irName);
+
+      const symbol = { arraySize: '—', ...entry, scope: sc.name, offset: frame.totalBytes, frame: frameKey, irName };
+      frame.totalBytes += symbol.sizeBytes;
+      frame.entries.push({ name: symbol.name, type: symbol.type, kind: symbol.kind, offset: symbol.offset, sizeBytes: symbol.sizeBytes });
+      sc.symbols.set(symbol.name, symbol);
+      symbolTable.push(symbol);
+      return symbol;
     }
 
+    function withScope(name, body) {
+      scopeStack.push({ name, symbols: new Map() });
+      body();
+      scopeStack.pop();
+    }
+
+    // ---------------------------------------------------------------------
+    // Expressions
+    // ---------------------------------------------------------------------
     function checkExpr(node) {
-      if (!node) return 'error';
+      node.inferredType = typeOfExpr(node);
+      return node.inferredType;
+    }
+
+    function typeOfExpr(node) {
       switch (node.kind) {
         case 'Literal':
-          node.inferredType = node.literalType;
           return node.literalType;
 
         case 'Identifier': {
           const sym = lookupSymbol(node.name);
+          node.sym = sym;
           if (!sym) {
-            undeclaredCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Undeclared Variable',
-              line: node.line,
-              target: node.name,
-              message: `Variable '${node.name}' used before declaration.`,
-              fix: `Declare '${node.name}' with a type (e.g., 'ank ${node.name} = 0 mukya') before using it.`
-            });
-            node.inferredType = 'error';
+            if (functions.has(node.name)) return functionAsValue(node);
+            report('undeclared', 'Undeclared Variable', node.line, node.name,
+              `Variable '${node.name}' used before declaration.`,
+              `Declare '${node.name}' with a type (e.g., 'ank ${node.name} = 0 mukya') before using it.`);
             return 'error';
           }
-          if (!sym.initialized && sym.kind === 'variable') {
-            errors.push({
-              severity: 'warning',
-              errorType: 'Uninitialized Variable',
-              line: node.line,
-              target: node.name,
-              message: `Variable '${node.name}' may be uninitialized when read.`,
-              fix: `Assign an initial value to '${node.name}' before reading it.`
-            });
+          if (sym.kind === 'function') return functionAsValue(node);
+          if (sym.kind === 'array') {
+            report('array', 'Array Used As Value', node.line, node.name,
+              `'${node.name}' is a whole array and cannot be used as a single value.`,
+              `Use one element, e.g. '${node.name}[0]'.`);
+            return 'error';
           }
-          node.inferredType = sym.type;
+          if (!sym.initialized) {
+            warn('Uninitialized Variable', node.line, node.name,
+              `Variable '${node.name}' may be uninitialized when read.`,
+              `Assign an initial value to '${node.name}' before reading it.`);
+          }
           return sym.type;
         }
 
         case 'ArrayAccess': {
-          const sym = lookupSymbol(node.name);
           const idxType = checkExpr(node.index);
-          if (!sym) {
-            undeclaredCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Undeclared Array',
-              line: node.line,
-              target: node.name,
-              message: `Array '${node.name}' used before declaration.`,
-              fix: `Declare array '${node.name}' first (e.g., 'ank ${node.name}[10] mukya').`
-            });
-            node.inferredType = 'error';
+          return checkElement(node, idxType);
+        }
+
+        case 'CallExpr':
+          return checkCall(node, true);
+
+        case 'UnaryExpr': {
+          const t = checkExpr(node.operand);
+          if (node.op === 'na') {
+            expectBoolean(t, node, `Operator 'na'`);
+            return 'sach_jhooth';
+          }
+          if (t === 'error') return 'error';
+          if (!isNumeric(t)) {
+            report('type', 'Incompatible Operand Types', node.line, exprToString(node),
+              `Unary '-' cannot be applied to '${t}'.`, `Use a numeric ('ank' or 'dasham') operand.`);
             return 'error';
           }
-          if (sym.kind !== 'array') {
-            arrayErrorCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Invalid Array Indexing',
-              line: node.line,
-              target: `${node.name}[...]`,
-              message: `'${node.name}' is of kind '${sym.kind}', not an array.`,
-              fix: `Remove '[...]' or declare '${node.name}' as an array.`
-            });
-          }
-          if (idxType !== 'error' && idxType !== 'ank') {
-            typeMismatchCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Type Mismatch (Array Index)',
-              line: node.line,
-              target: exprToString(node),
-              message: `Array index for '${node.name}' must be 'ank' (integer), found '${idxType}'.`,
-              fix: `Use an integer ('ank') expression as the array index.`
-            });
-          }
-          if (node.index.kind === 'Literal' && node.index.literalType === 'ank' && sym.kind === 'array') {
-            if (node.index.value < 0 || node.index.value >= sym.arraySize) {
-              arrayErrorCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Array Index Out of Bounds',
-                line: node.line,
-                target: exprToString(node),
-                message: `Index ${node.index.value} is out of bounds for array '${node.name}[${sym.arraySize}]' (valid 0..${sym.arraySize - 1}).`,
-                fix: `Use an index between 0 and ${sym.arraySize - 1}.`
-              });
-            }
-          }
-          node.inferredType = sym.type;
-          return sym.type;
+          return t;
         }
 
         case 'BinaryExpr': {
           const lt = checkExpr(node.left);
           const rt = checkExpr(node.right);
-          if (lt === 'error' || rt === 'error') {
-            node.inferredType = 'error';
-            return 'error';
-          }
-          if (node.op === '+' && lt === 'likhat' && rt === 'likhat') {
-            node.inferredType = 'likhat';
-            return 'likhat';
-          }
+          if (lt === 'error' || rt === 'error') return 'error';
+          if (node.op === '+' && lt === 'likhat' && rt === 'likhat') return 'likhat';
           if (node.op === '%' && (lt !== 'ank' || rt !== 'ank')) {
-            typeMismatchCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Type Mismatch (Modulo)',
-              line: node.line,
-              target: exprToString(node),
-              message: `Modulo '%' requires 'ank' operands, got '${lt}' and '${rt}'.`,
-              fix: `Use integer ('ank') operands with '%'.`
-            });
-            node.inferredType = 'error';
+            report('type', 'Type Mismatch (Modulo)', node.line, exprToString(node),
+              `Modulo '%' requires 'ank' operands, got '${lt}' and '${rt}'.`,
+              `Use integer ('ank') operands with '%'.`);
             return 'error';
           }
           if (!isNumeric(lt) || !isNumeric(rt)) {
-            typeMismatchCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Incompatible Operand Types',
-              line: node.line,
-              target: exprToString(node),
-              message: `Operator '${node.op}' cannot be applied to '${lt}' and '${rt}'.`,
-              fix: `Ensure both operands of '${node.op}' are numeric ('ank' or 'dasham').`
-            });
-            node.inferredType = 'error';
+            report('type', 'Incompatible Operand Types', node.line, exprToString(node),
+              `Operator '${node.op}' cannot be applied to '${lt}' and '${rt}'.`,
+              `Ensure both operands of '${node.op}' are numeric ('ank' or 'dasham').`);
             return 'error';
           }
           if ((node.op === '/' || node.op === '%') && node.right.kind === 'Literal' && Number(node.right.value) === 0) {
-            errors.push({
-              severity: 'warning',
-              errorType: 'Division By Zero',
-              line: node.line,
-              target: exprToString(node),
-              message: `Possible division/modulo by zero detected in '${exprToString(node)}'.`,
-              fix: `Ensure the divisor is non-zero.`
-            });
+            warn('Division By Zero', node.line, exprToString(node),
+              `Possible division/modulo by zero detected in '${exprToString(node)}'.`,
+              `Ensure the divisor is non-zero.`);
           }
-          const resType = (lt === 'dasham' || rt === 'dasham') ? 'dasham' : 'ank';
-          node.inferredType = resType;
-          return resType;
+          return (lt === 'dasham' || rt === 'dasham') ? 'dasham' : 'ank';
         }
 
         case 'RelExpr': {
           const lt = checkExpr(node.left);
           const rt = checkExpr(node.right);
-          if (lt !== 'error' && rt !== 'error') {
-            const compatible = (isNumeric(lt) && isNumeric(rt)) || lt === rt;
-            if (!compatible) {
-              typeMismatchCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Incompatible Relational Comparison',
-                line: node.line,
-                target: exprToString(node),
-                message: `Cannot compare '${lt}' with '${rt}' using '${node.op}'.`,
-                fix: `Compare values of compatible types.`
-              });
-            }
+          if (lt !== 'error' && rt !== 'error' && lt !== rt && !(isNumeric(lt) && isNumeric(rt))) {
+            report('type', 'Incompatible Relational Comparison', node.line, exprToString(node),
+              `Cannot compare '${lt}' with '${rt}' using '${node.op}'.`,
+              `Compare values of compatible types.`);
           }
-          node.inferredType = 'sach_jhooth';
           return 'sach_jhooth';
         }
 
-        case 'LogicalExpr': {
-          const lt = checkExpr(node.left);
-          const rt = checkExpr(node.right);
-          if (lt !== 'error' && lt !== 'sach_jhooth') {
-            typeMismatchCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Type Mismatch (Logical)',
-              line: node.line,
-              target: exprToString(node),
-              message: `Logical operator '${node.op}' expects boolean condition, got '${lt}'.`,
-              fix: `Use a relational or boolean expression.`
-            });
-          }
-          if (rt !== 'error' && rt !== 'sach_jhooth') {
-            typeMismatchCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Type Mismatch (Logical)',
-              line: node.line,
-              target: exprToString(node),
-              message: `Logical operator '${node.op}' expects boolean condition, got '${rt}'.`,
-              fix: `Use a relational or boolean expression.`
-            });
-          }
-          node.inferredType = 'sach_jhooth';
+        case 'LogicalExpr':
+          expectBoolean(checkExpr(node.left), node, `Logical operator '${node.op}'`);
+          expectBoolean(checkExpr(node.right), node, `Logical operator '${node.op}'`);
           return 'sach_jhooth';
-        }
 
         default:
           return 'error';
       }
     }
 
-    function visitStmts(stmts) {
-      for (const stmt of stmts) {
-        visitStmt(stmt);
+    function functionAsValue(node) {
+      report('call', 'Function Used As Value', node.line, node.name,
+        `'${node.name}' is a function, not a variable.`, `Call it with brackets: '${node.name}(...)'.`);
+      return 'error';
+    }
+
+    function expectBoolean(type, node, what) {
+      if (type === 'error' || type === 'sach_jhooth') return;
+      report('type', 'Type Mismatch (Logical)', node.line, exprToString(node),
+        `${what} expects a boolean condition, got '${type}'.`,
+        `Use a relational expression (e.g. 'x > 0') or a 'sach_jhooth' value.`);
+    }
+
+    function checkCondition(cond, keyword) {
+      expectBoolean(checkExpr(cond), cond, `'${keyword}'`);
+    }
+
+    // Shared by array reads and writes. Returns the element type.
+    function checkElement(node, idxType) {
+      const sym = lookupSymbol(node.name);
+      node.sym = sym;
+      const text = `${node.name}[${exprToString(node.index)}]`;
+      if (!sym) {
+        report('undeclared', 'Undeclared Array', node.line, node.name,
+          `Array '${node.name}' used before declaration.`,
+          `Declare array '${node.name}' first (e.g., 'ank ${node.name}[10] mukya').`);
+        return 'error';
       }
+      if (sym.kind !== 'array') {
+        report('array', 'Invalid Array Indexing', node.line, `${node.name}[...]`,
+          `'${node.name}' is of kind '${sym.kind}', not an array.`,
+          `Remove '[...]' or declare '${node.name}' as an array.`);
+        return 'error';
+      }
+      if (idxType !== 'error' && idxType !== 'ank') {
+        report('type', 'Type Mismatch (Array Index)', node.line, text,
+          `Array index for '${node.name}' must be 'ank' (integer), found '${idxType}'.`,
+          `Use an integer ('ank') expression as the array index.`);
+      }
+      const index = node.index;
+      if (index.kind === 'Literal' && index.literalType === 'ank' && (index.value < 0 || index.value >= sym.arraySize)) {
+        report('array', 'Array Index Out of Bounds', node.line, text,
+          `Index ${index.value} is out of bounds for array '${node.name}[${sym.arraySize}]' (valid 0..${sym.arraySize - 1}).`,
+          `Use an index between 0 and ${sym.arraySize - 1}.`);
+      }
+      return sym.type;
+    }
+
+    function checkCall(node, needsValue) {
+      const argTypes = node.args.map(checkExpr);
+      const shadow = lookupSymbol(node.name);
+      const fn = functions.get(node.name);
+      if (!fn || (shadow && shadow.kind !== 'function')) {
+        report('call', 'Undeclared Function', node.line, node.name,
+          shadow ? `'${node.name}' is a ${shadow.kind}, not a function.` : `Function '${node.name}' is not defined.`,
+          `Define it with 'kamm ${node.name}(...):'.`);
+        return 'error';
+      }
+      node.fn = fn;
+      if (argTypes.length !== fn.params.length) {
+        report('call', 'Wrong Number Of Arguments', node.line, exprToString(node),
+          `'${node.name}' expects ${fn.params.length} argument(s), got ${argTypes.length}.`,
+          `Call it as '${node.name}(${fn.params.map(p => `${p.dataType} ${p.name}`).join(', ')})'.`);
+      } else {
+        fn.params.forEach((p, i) => {
+          if (isAssignable(p.dataType, argTypes[i])) return;
+          report('call', 'Argument Type Mismatch', node.line, exprToString(node),
+            `Argument ${i + 1} of '${node.name}' must be '${p.dataType}', got '${argTypes[i]}'.`,
+            `Pass a '${p.dataType}' value for '${p.name}'.`);
+        });
+      }
+      const type = returnTypes.get(node.name) || 'error';
+      if (type !== 'void') return type;
+      if (!needsValue) return 'void';
+      report('call', 'Function Returns No Value', node.line, exprToString(node),
+        `'${node.name}' has no 'vapasi' value, so its result cannot be used.`,
+        `Add 'vapasi <value> mukya' to '${node.name}', or call it as a separate statement.`);
+      return 'error';
+    }
+
+    // ---------------------------------------------------------------------
+    // Statements
+    // ---------------------------------------------------------------------
+    function visitStmts(stmts) {
+      for (const stmt of stmts) visitStmt(stmt);
+    }
+
+    function visitLoopBody(name, body) {
+      jumpTargets.push('loop');
+      withScope(name, body);
+      jumpTargets.pop();
     }
 
     function visitStmt(stmt) {
-      if (!stmt) return;
       switch (stmt.kind) {
         case 'VarDecl': {
-          let initType = null;
-          if (stmt.init) {
-            initType = checkExpr(stmt.init);
-            if (!isAssignable(stmt.dataType, initType)) {
-              typeMismatchCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Type Mismatch (Initialization)',
-                line: stmt.line,
-                target: `${stmt.dataType} ${stmt.name} = ${exprToString(stmt.init)}`,
-                message: `Cannot assign '${initType}' value to variable '${stmt.name}' of type '${stmt.dataType}'.`,
-                fix: `Change the expression to type '${stmt.dataType}' or change the variable type.`
-              });
-            }
+          const initType = stmt.init ? checkExpr(stmt.init) : null;
+          if (stmt.init && !isAssignable(stmt.dataType, initType)) {
+            report('type', 'Type Mismatch (Initialization)', stmt.line,
+              `${stmt.dataType} ${stmt.name} = ${exprToString(stmt.init)}`,
+              `Cannot assign '${initType}' value to variable '${stmt.name}' of type '${stmt.dataType}'.`,
+              `Change the expression to type '${stmt.dataType}' or change the variable type.`);
           }
-          addSymbol({
+          stmt.sym = addSymbol({
             name: stmt.name,
             type: stmt.dataType,
             kind: 'variable',
             lineDeclared: stmt.line,
             initialized: Boolean(stmt.init),
-            arraySize: '—',
-            sizeBytes: TYPE_BYTES[stmt.dataType] || 4,
-            mutable: stmt.isMutable || true,
+            sizeBytes: TYPE_BYTES[stmt.dataType],
+            mutable: true, // plain and 'chal' variables can both be reassigned
             valuePreview: stmt.init ? exprToString(stmt.init) : 'uninitialized'
           });
-          sddTrace.push({
-            line: stmt.line,
-            production: `S -> ${stmt.isMutable ? 'chal ' : ''}T id${stmt.init ? ' = E' : ''} mukya`,
-            rule: `enter(${stmt.name}, ${stmt.dataType}, offset);${stmt.init ? ` check(${stmt.dataType}, ${initType})` : ''}`
-          });
+          trace(stmt.line, `S -> ${stmt.isMutable ? 'chal ' : ''}T id${stmt.init ? ' = E' : ''} mukya`,
+            `enter(${stmt.name}, ${stmt.dataType}, offset);${stmt.init ? ` check(${stmt.dataType}, ${initType})` : ''}`);
           break;
         }
 
         case 'ArrayDecl': {
           if (!Number.isInteger(stmt.size) || stmt.size <= 0) {
-            arrayErrorCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Invalid Array Size',
-              line: stmt.line,
-              target: `${stmt.name}[${stmt.size}]`,
-              message: `Array '${stmt.name}' must have a positive integer size (> 0).`,
-              fix: `Specify a positive integer size, e.g., '${stmt.dataType} ${stmt.name}[5] mukya'.`
-            });
+            report('array', 'Invalid Array Size', stmt.line, `${stmt.name}[${stmt.size}]`,
+              `Array '${stmt.name}' must have a positive integer size (> 0).`,
+              `Specify a positive integer size, e.g., '${stmt.dataType} ${stmt.name}[5] mukya'.`);
           }
-          const elemSize = TYPE_BYTES[stmt.dataType] || 4;
-          addSymbol({
+          const elemSize = TYPE_BYTES[stmt.dataType];
+          stmt.sym = addSymbol({
             name: stmt.name,
             type: stmt.dataType,
             kind: 'array',
             lineDeclared: stmt.line,
             initialized: true,
             arraySize: stmt.size,
-            sizeBytes: Math.max(1, stmt.size) * elemSize,
+            sizeBytes: Math.max(1, Math.trunc(stmt.size)) * elemSize,
             mutable: true,
             valuePreview: `array[${stmt.size}]`
           });
-          sddTrace.push({
-            line: stmt.line,
-            production: `S -> T id [ num ] mukya`,
-            rule: `enterArray(${stmt.name}, ${stmt.dataType}, len=${stmt.size}, width=${elemSize})`
-          });
+          trace(stmt.line, `S -> T id [ num ] mukya`,
+            `enterArray(${stmt.name}, ${stmt.dataType}, len=${stmt.size}, width=${elemSize})`);
           break;
         }
 
         case 'AssignStmt': {
-          const sym = lookupSymbol(stmt.name);
           const valType = checkExpr(stmt.value);
+          const sym = lookupSymbol(stmt.name);
+          stmt.sym = sym;
           if (!sym) {
-            undeclaredCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Undeclared Variable',
-              line: stmt.line,
-              target: stmt.name,
-              message: `Cannot assign to undeclared variable '${stmt.name}'.`,
-              fix: `Declare '${stmt.name}' first (e.g., 'ank ${stmt.name} = 0 mukya').`
-            });
+            report('undeclared', 'Undeclared Variable', stmt.line, stmt.name,
+              `Cannot assign to undeclared variable '${stmt.name}'.`,
+              `Declare '${stmt.name}' first (e.g., 'ank ${stmt.name} = 0 mukya').`);
+          } else if (sym.kind === 'array') {
+            report('array', 'Invalid Array Assignment', stmt.line, stmt.name,
+              `Cannot assign scalar value directly to array '${stmt.name}'. Use '${stmt.name}[index] = ...'.`,
+              `Specify an array index: '${stmt.name}[0] = ${exprToString(stmt.value)} mukya'.`);
+          } else if (sym.kind === 'function') {
+            report('call', 'Assignment To Function', stmt.line, stmt.name,
+              `'${stmt.name}' is a function and cannot be assigned a value.`,
+              `Use a different variable name.`);
           } else {
-            if (sym.kind === 'array') {
-              arrayErrorCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Invalid Array Assignment',
-                line: stmt.line,
-                target: stmt.name,
-                message: `Cannot assign scalar value directly to array '${stmt.name}'. Use '${stmt.name}[index] = ...'.`,
-                fix: `Specify an array index: '${stmt.name}[0] = ${exprToString(stmt.value)} mukya'.`
-              });
-            } else if (!isAssignable(sym.type, valType)) {
-              typeMismatchCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Type Mismatch (Assignment)',
-                line: stmt.line,
-                target: `${stmt.name} = ${exprToString(stmt.value)}`,
-                message: `Cannot assign '${valType}' to '${stmt.name}' of type '${sym.type}'.`,
-                fix: `Ensure the right-hand expression evaluates to '${sym.type}'.`
-              });
+            if (!isAssignable(sym.type, valType)) {
+              report('type', 'Type Mismatch (Assignment)', stmt.line, `${stmt.name} = ${exprToString(stmt.value)}`,
+                `Cannot assign '${valType}' to '${stmt.name}' of type '${sym.type}'.`,
+                `Ensure the right-hand expression evaluates to '${sym.type}'.`);
             }
             sym.initialized = true;
           }
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> id = E mukya',
-            rule: `p = lookup(${stmt.name}); check(p.type, ${valType})`
-          });
+          trace(stmt.line, 'S -> id = E mukya', `p = lookup(${stmt.name}); check(p.type, ${valType})`);
           break;
         }
 
         case 'ArrayAssign': {
-          const sym = lookupSymbol(stmt.name);
           const idxType = checkExpr(stmt.index);
           const valType = checkExpr(stmt.value);
-          if (!sym) {
-            undeclaredCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Undeclared Array',
-              line: stmt.line,
-              target: stmt.name,
-              message: `Array '${stmt.name}' is not declared.`,
-              fix: `Declare '${stmt.name}' as an array before assigning elements.`
-            });
-          } else {
-            if (sym.kind !== 'array') {
-              arrayErrorCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Invalid Array Indexing',
-                line: stmt.line,
-                target: `${stmt.name}[...]`,
-                message: `'${stmt.name}' is not an array.`,
-                fix: `Declare '${stmt.name}' as an array or remove '[...]'.`
-              });
-            }
-            if (idxType !== 'error' && idxType !== 'ank') {
-              typeMismatchCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Type Mismatch (Array Index)',
-                line: stmt.line,
-                target: exprToString(stmt.index),
-                message: `Array index must be 'ank', found '${idxType}'.`,
-                fix: `Use an integer ('ank') index.`
-              });
-            }
-            if (stmt.index.kind === 'Literal' && stmt.index.literalType === 'ank' && sym.kind === 'array') {
-              if (stmt.index.value < 0 || stmt.index.value >= sym.arraySize) {
-                arrayErrorCount++;
-                errors.push({
-                  severity: 'error',
-                  errorType: 'Array Index Out of Bounds',
-                  line: stmt.line,
-                  target: `${stmt.name}[${stmt.index.value}]`,
-                  message: `Index ${stmt.index.value} out of bounds for '${stmt.name}[${sym.arraySize}]'.`,
-                  fix: `Use index in range 0..${sym.arraySize - 1}.`
-                });
-              }
-            }
-            if (!isAssignable(sym.type, valType)) {
-              typeMismatchCount++;
-              errors.push({
-                severity: 'error',
-                errorType: 'Type Mismatch (Array Element)',
-                line: stmt.line,
-                target: `${stmt.name}[...] = ${exprToString(stmt.value)}`,
-                message: `Cannot store '${valType}' into '${sym.type}' array '${stmt.name}'.`,
-                fix: `Assign a '${sym.type}' value.`
-              });
-            }
+          const elemType = checkElement(stmt, idxType);
+          if (!isAssignable(elemType, valType)) {
+            report('type', 'Type Mismatch (Array Element)', stmt.line, `${stmt.name}[...] = ${exprToString(stmt.value)}`,
+              `Cannot store '${valType}' into '${elemType}' array '${stmt.name}'.`,
+              `Assign a '${elemType}' value.`);
           }
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> id [ E1 ] = E2 mukya',
-            rule: `checkIndex(${idxType}, ank); checkElem(${sym ? sym.type : '?'}, ${valType})`
-          });
+          trace(stmt.line, 'S -> id [ E1 ] = E2 mukya', `checkIndex(${idxType}, ank); checkElem(${elemType}, ${valType})`);
           break;
         }
 
-        case 'PrintStmt': {
-          const et = checkExpr(stmt.expr);
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> chhapo E mukya',
-            rule: `emitPrint(E.place, type=${et})`
-          });
+        case 'PrintStmt':
+          trace(stmt.line, 'S -> chhapo E mukya', `emitPrint(E.place, type=${checkExpr(stmt.expr)})`);
           break;
-        }
 
         case 'InputStmt': {
           const sym = lookupSymbol(stmt.name);
+          stmt.sym = sym;
           if (!sym) {
-            undeclaredCount++;
-            errors.push({
-              severity: 'error',
-              errorType: 'Undeclared Variable (Input)',
-              line: stmt.line,
-              target: stmt.name,
-              message: `Cannot read input into undeclared variable '${stmt.name}'.`,
-              fix: `Declare '${stmt.name}' before 'pucho ${stmt.name} mukya'.`
-            });
+            report('undeclared', 'Undeclared Variable (Input)', stmt.line, stmt.name,
+              `Cannot read input into undeclared variable '${stmt.name}'.`,
+              `Declare '${stmt.name}' before 'pucho ${stmt.name} mukya'.`);
+          } else if (sym.kind === 'array' || sym.kind === 'function') {
+            report('type', 'Invalid Input Target', stmt.line, stmt.name,
+              `'pucho' needs a variable, but '${stmt.name}' is ${sym.kind === 'array' ? 'an array' : 'a function'}.`,
+              `Read into a variable first.`);
           } else {
             sym.initialized = true;
           }
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> pucho id mukya',
-            rule: `p = lookup(${stmt.name}); p.initialized = true`
-          });
+          trace(stmt.line, 'S -> pucho id mukya', `p = lookup(${stmt.name}); p.initialized = true`);
+          break;
+        }
+
+        case 'CallStmt': {
+          stmt.call.inferredType = checkCall(stmt.call, false);
+          trace(stmt.line, 'S -> id ( AL ) mukya', `checkCall(${stmt.call.name}, args=${stmt.call.args.length}); type=${stmt.call.inferredType}`);
           break;
         }
 
         case 'ReturnStmt': {
-          const rt = checkExpr(stmt.expr);
-          if (!inFunction) {
-            errors.push({
-              severity: 'warning',
-              errorType: 'Return Outside Function',
-              line: stmt.line,
-              target: 'vapasi',
-              message: `'vapasi' statement appears outside a 'kamm' function body.`,
-              fix: `Move 'vapasi' inside a 'kamm' function definition.`
-            });
+          const type = stmt.expr ? checkExpr(stmt.expr) : 'void';
+          if (!currentFunction) {
+            warn('Return Outside Function', stmt.line, 'vapasi',
+              `'vapasi' statement appears outside a 'kamm' function body.`,
+              `Move 'vapasi' inside a 'kamm' function definition.`);
+          } else {
+            currentFunction.returns.push({ type, line: stmt.line });
           }
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> vapasi E mukya',
-            rule: `checkReturnScope(inFunc=${inFunction || 'none'}); type=${rt}`
-          });
+          trace(stmt.line, `S -> vapasi ${stmt.expr ? 'E ' : ''}mukya`,
+            `checkReturnScope(inFunc=${currentFunction ? currentFunction.name : 'none'}); type=${type}`);
+          break;
+        }
+
+        case 'BreakStmt':
+        case 'ContinueStmt': {
+          const isBreak = stmt.kind === 'BreakStmt';
+          const word = isBreak ? 'roko' : 'agla';
+          const valid = isBreak ? jumpTargets.length > 0 : jumpTargets.includes('loop');
+          if (!valid) {
+            report('control', isBreak ? 'Break Outside Loop' : 'Continue Outside Loop', stmt.line, word,
+              `'${word}' can only be used inside a loop${isBreak ? " or 'chuno'" : ''}.`,
+              `Move '${word}' inside a loop or remove it.`);
+          }
+          trace(stmt.line, `S -> ${word} mukya`, `check(insideLoop); S.${isBreak ? 'breaklist' : 'continuelist'} = makelist(nextinstr)`);
           break;
         }
 
         case 'IfStmt': {
-          checkExpr(stmt.condition);
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> je ( C ) :',
-            rule: `checkBool(C.type == sach_jhooth); pushScope(block_${stmt.line})`
-          });
-          scopeStack.push({ name: `block:je@${stmt.line}`, symbols: new Map(), nextOffset: 0 });
-          visitStmts(stmt.thenBody);
-          scopeStack.pop();
-
+          checkCondition(stmt.condition, 'je');
+          trace(stmt.line, 'S -> je ( E ) : B', `checkBool(E.type == sach_jhooth); pushScope(block_${stmt.line})`);
+          withScope(`block:je@${stmt.line}`, () => visitStmts(stmt.thenBody));
           for (const eb of stmt.elifBranches) {
-            checkExpr(eb.condition);
-            scopeStack.push({ name: `block:nahin_ta_je@${eb.line}`, symbols: new Map(), nextOffset: 0 });
-            visitStmts(eb.body);
-            scopeStack.pop();
+            checkCondition(eb.condition, 'nahin_ta_je');
+            withScope(`block:nahin_ta_je@${eb.line}`, () => visitStmts(eb.body));
           }
-
           if (stmt.elseBody.length > 0) {
-            scopeStack.push({ name: `block:nahin_ta@${stmt.line}`, symbols: new Map(), nextOffset: 0 });
-            visitStmts(stmt.elseBody);
-            scopeStack.pop();
+            withScope(`block:nahin_ta@${stmt.line}`, () => visitStmts(stmt.elseBody));
           }
           break;
         }
 
-        case 'WhileStmt': {
-          checkExpr(stmt.condition);
-          sddTrace.push({
-            line: stmt.line,
-            production: 'S -> jadon_tak ( C ) :',
-            rule: `checkBool(C.type == sach_jhooth); pushScope(loop_${stmt.line})`
-          });
-          scopeStack.push({ name: `block:jadon_tak@${stmt.line}`, symbols: new Map(), nextOffset: 0 });
-          visitStmts(stmt.body);
-          scopeStack.pop();
+        case 'WhileStmt':
+          checkCondition(stmt.condition, 'jadon_tak');
+          trace(stmt.line, 'S -> jadon_tak ( E ) : B', `checkBool(E.type == sach_jhooth); pushScope(loop_${stmt.line})`);
+          visitLoopBody(`block:jadon_tak@${stmt.line}`, () => visitStmts(stmt.body));
           break;
-        }
 
-        case 'FuncDecl': {
-          addSymbol({
-            name: stmt.name,
-            type: 'kamm',
-            kind: 'function',
-            lineDeclared: stmt.line,
-            initialized: true,
-            arraySize: '—',
-            sizeBytes: 0,
-            mutable: false,
-            valuePreview: `(${stmt.params.map(p => `${p.dataType} ${p.name}`).join(', ')})`
-          });
+        case 'DoWhileStmt':
+          visitLoopBody(`block:karo@${stmt.line}`, () => visitStmts(stmt.body));
+          checkCondition(stmt.condition, 'jadon_tak');
+          trace(stmt.line, 'S -> karo : B jadon_tak ( E ) mukya', `pushScope(loop_${stmt.line}); checkBool(E.type == sach_jhooth)`);
+          break;
 
-          const prevFunc = inFunction;
-          inFunction = stmt.name;
-          scopeStack.push({ name: `local:${stmt.name}`, symbols: new Map(), nextOffset: 0 });
-          for (const p of stmt.params) {
-            addSymbol({
-              name: p.name,
-              type: p.dataType,
-              kind: 'parameter',
-              lineDeclared: p.line,
+        case 'ForStmt': {
+          let elemType = 'ank';
+          if (stmt.iterable) {
+            const source = stmt.iterable;
+            const sym = source.kind === 'Identifier' ? lookupSymbol(source.name) : null;
+            source.sym = sym;
+            if (source.kind === 'Identifier' && !sym) {
+              checkExpr(source);
+              elemType = 'error';
+            } else if (!sym || sym.kind !== 'array') {
+              report('control', 'Invalid Loop Range', stmt.line, exprToString(source),
+                `'har ${stmt.name} vich ...' needs an array or a range.`,
+                `Use 'har ${stmt.name} vich 1 ton 10:' or give the name of an array.`);
+              elemType = 'error';
+            } else {
+              elemType = sym.type;
+              source.inferredType = `${sym.type}[]`;
+            }
+          } else {
+            for (const bound of [stmt.start, stmt.end]) {
+              const t = checkExpr(bound);
+              if (t !== 'ank' && t !== 'error') {
+                report('control', 'Invalid Loop Range', stmt.line, exprToString(bound),
+                  `Range limits must be 'ank' (integer), found '${t}'.`, `Use integer limits.`);
+              }
+            }
+          }
+          trace(stmt.line, `S -> har id vich ${stmt.iterable ? 'id' : 'E1 ton E2'} : B`,
+            stmt.iterable ? `checkArray(${exprToString(stmt.iterable)}); enter(${stmt.name}, ${elemType})` : `checkRange(ank, ank); enter(${stmt.name}, ank)`);
+          visitLoopBody(`block:har@${stmt.line}`, () => {
+            stmt.sym = addSymbol({
+              name: stmt.name,
+              type: elemType,
+              kind: 'variable',
+              lineDeclared: stmt.line,
               initialized: true,
-              arraySize: '—',
-              sizeBytes: TYPE_BYTES[p.dataType] || 4,
+              sizeBytes: TYPE_BYTES[elemType] || 0,
               mutable: true,
-              valuePreview: 'param'
+              valuePreview: 'loop variable'
             });
-          }
-          sddTrace.push({
-            line: stmt.line,
-            production: `S -> kamm ${stmt.name}(PL) :`,
-            rule: `enterFunc(${stmt.name}); newActivationRecord(local:${stmt.name})`
+            visitStmts(stmt.body);
           });
-          visitStmts(stmt.body);
-          scopeStack.pop();
-          inFunction = prevFunc;
           break;
         }
+
+        case 'SwitchStmt': {
+          const type = checkExpr(stmt.expr);
+          if (type !== 'error' && type !== 'ank' && type !== 'akhar') {
+            report('control', 'Invalid Switch Value', stmt.line, exprToString(stmt.expr),
+              `'chuno' needs an 'ank' or 'akhar' value, found '${type}'.`, `Use an integer or a character.`);
+          }
+          trace(stmt.line, 'S -> chuno ( E ) : CL', `checkSwitch(${type}); cases=${stmt.cases.length}`);
+          const seen = new Map();
+          jumpTargets.push('switch');
+          for (const c of stmt.cases) {
+            const caseType = checkExpr(c.value);
+            if ((type === 'ank' || type === 'akhar') && caseType !== type) {
+              report('type', 'Type Mismatch (Case)', c.line, `surat ${c.value.raw}`,
+                `Case value '${c.value.raw}' is '${caseType}', but 'chuno' compares '${type}'.`, `Use '${type}' case values.`);
+            }
+            if (seen.has(c.value.value)) {
+              report('duplicate', 'Duplicate Case', c.line, `surat ${c.value.raw}`,
+                `Case '${c.value.raw}' already appears at line ${seen.get(c.value.value)}.`, `Remove or change one of them.`);
+            }
+            seen.set(c.value.value, c.line);
+            withScope(`block:surat@${c.line}`, () => visitStmts(c.body));
+          }
+          if (stmt.defaultBody) withScope(`block:hor@${stmt.line}`, () => visitStmts(stmt.defaultBody));
+          jumpTargets.pop();
+          break;
+        }
+
+        case 'FuncDecl':
+          visitFunction(stmt);
+          break;
       }
     }
 
-    visitStmts(ast.body || []);
+    function visitFunction(stmt) {
+      if (scopeStack.length > 1) {
+        report('control', 'Nested Function', stmt.line, stmt.name,
+          `'kamm ${stmt.name}' is defined inside another block.`, `Move the function to the top level of the program.`);
+        return;
+      }
+      addSymbol({
+        name: stmt.name,
+        type: 'kamm',
+        kind: 'function',
+        lineDeclared: stmt.line,
+        initialized: true,
+        sizeBytes: 0,
+        mutable: false,
+        valuePreview: `(${stmt.params.map(p => `${p.dataType} ${p.name}`).join(', ')})`
+      });
+      if (functions.get(stmt.name) !== stmt) return; // duplicate, already reported
 
-    const errorOnlyCount = errors.filter(e => e.severity === 'error').length;
-    const warningCount = errors.filter(e => e.severity === 'warning').length;
-    const passed = errorOnlyCount === 0;
+      currentFunction = { name: stmt.name, returns: [] };
+      activationRecords[`kamm:${stmt.name}`] = { frameName: `kamm:${stmt.name}`, totalBytes: 0, entries: [] };
+      trace(stmt.line, `S -> kamm ${stmt.name}(PL) : B`, `enterFunc(${stmt.name}); newActivationRecord(local:${stmt.name})`);
+      withScope(`local:${stmt.name}`, () => {
+        for (const p of stmt.params) {
+          p.sym = addSymbol({
+            name: p.name,
+            type: p.dataType,
+            kind: 'parameter',
+            lineDeclared: p.line,
+            initialized: true,
+            sizeBytes: TYPE_BYTES[p.dataType],
+            mutable: true,
+            valuePreview: 'param'
+          });
+        }
+        visitStmts(stmt.body);
+      });
+      stmt.returnType = inferReturnType(stmt, currentFunction.returns);
+      inferredReturns.set(stmt.name, stmt.returnType);
+      currentFunction = null;
+    }
+
+    // 'void' when nothing is returned, null when not known yet.
+    function inferReturnType(stmt, returns) {
+      const withValue = returns.filter(r => r.type !== 'void');
+      if (withValue.length === 0) {
+        warn('Function Without Return', stmt.line, stmt.name,
+          `'${stmt.name}' has no 'vapasi' value, so it returns nothing.`,
+          `This is fine if you only call it as a statement. Otherwise add 'vapasi <value> mukya'.`);
+        return 'void';
+      }
+      let type = null;
+      for (const r of withValue) {
+        if (r.type === 'error' || r.type === type) continue;
+        if (type === null) type = r.type;
+        else if (isNumeric(type) && isNumeric(r.type)) type = 'dasham';
+        else {
+          report('call', 'Inconsistent Return Types', r.line, stmt.name,
+            `'${stmt.name}' returns both '${type}' and '${r.type}'.`, `Return the same type everywhere in '${stmt.name}'.`);
+        }
+      }
+      if (withValue.length < returns.length || !alwaysReturns(stmt.body)) {
+        warn('Missing Return', stmt.line, stmt.name,
+          `'${stmt.name}' can finish without returning a value.`, `Add 'vapasi <value> mukya' on every path.`);
+      }
+      return type;
+    }
+
+    for (const s of ast.body) {
+      if (s.kind === 'FuncDecl' && !functions.has(s.name)) functions.set(s.name, s);
+    }
+    visitStmts(ast.body);
+
+    const errorCount = errors.filter(e => e.severity === 'error').length;
+    const warningCount = errors.length - errorCount;
+    const passed = errorCount === 0;
     const status = !passed ? 'Failed' : (warningCount > 0 ? 'Warning' : 'Successful');
 
+    const check = (name, count, ok, bad) => ({
+      name,
+      status: count === 0 ? 'Pass' : 'Fail',
+      detail: count === 0 ? ok : `${count} ${bad}`
+    });
     const checks = [
-      {
-        name: 'Variable Declaration & Lookup',
-        status: undeclaredCount === 0 ? 'Pass' : 'Fail',
-        detail: undeclaredCount === 0 ? 'All identifiers declared before use' : `${undeclaredCount} undeclared identifier(s)`
-      },
-      {
-        name: 'Duplicate Declaration Check',
-        status: duplicateCount === 0 ? 'Pass' : 'Fail',
-        detail: duplicateCount === 0 ? 'No duplicate declarations in same scope' : `${duplicateCount} duplicate(s) found`
-      },
-      {
-        name: 'Data Type Compatibility',
-        status: typeMismatchCount === 0 ? 'Pass' : 'Fail',
-        detail: typeMismatchCount === 0 ? 'All assignments & expressions type-safe' : `${typeMismatchCount} type mismatch(es)`
-      },
-      {
-        name: 'Array Bounds & Index Types',
-        status: arrayErrorCount === 0 ? 'Pass' : 'Fail',
-        detail: arrayErrorCount === 0 ? 'Array declarations & accesses valid' : `${arrayErrorCount} array semantic error(s)`
-      }
+      check('Variable Declaration & Lookup', counts.undeclared, 'All identifiers declared before use', 'undeclared identifier(s)'),
+      check('Duplicate Declaration Check', counts.duplicate, 'No duplicate declarations in same scope', 'duplicate(s) found'),
+      check('Data Type Compatibility', counts.type, 'All assignments & expressions type-safe', 'type mismatch(es)'),
+      check('Array Bounds & Index Types', counts.array, 'Array declarations & accesses valid', 'array semantic error(s)'),
+      check('Function Calls & Returns', counts.call, 'Calls match their definitions', 'function error(s)'),
+      check('Loop & Switch Control', counts.control, 'roko, agla, har and chuno used correctly', 'control-flow error(s)')
     ];
 
     return {
@@ -675,9 +730,10 @@
       sddTrace,
       errors,
       checks,
+      inferredReturns,
       summary: {
         symbols: symbolTable.length,
-        errors: errorOnlyCount,
+        errors: errorCount,
         warnings: warningCount,
         frames: Object.keys(activationRecords).length
       }
@@ -686,6 +742,7 @@
 
   return {
     TYPE_BYTES,
+    exprToString,
     runSemanticAnalyzer
   };
 });
