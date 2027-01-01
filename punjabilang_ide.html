@@ -1778,13 +1778,13 @@
     </main>
   </div>
 
-  <script src="src/lexer.js"></script>
-  <script src="src/parser.js"></script>
-  <script src="src/semantic.js"></script>
-  <script src="src/visualizations.js"></script>
-  <script src="src/icg.js"></script>
-  <script src="src/icg-view.js"></script>
-  <script src="src/examples.js"></script>
+  <script>
+    // Browsers can keep an old copy of a script for a while after the site is
+    // updated. A new address on every load keeps the page and its scripts in step.
+    for (const name of ['lexer', 'parser', 'semantic', 'visualizations', 'icg', 'icg-view', 'examples']) {
+      document.write(`<script src="src/${name}.js?t=${Date.now()}"><\/script>`);
+    }
+  </script>
 
   <script>
     (function () {
@@ -2775,7 +2775,7 @@
           });
         } catch (error) {
           console.error('Intermediate code generation failed:', error);
-          showIcgMessage('Runtime Error', escapeHtml(error?.message || String(error)));
+          showIcgMessage('Runtime Error', `${escapeHtml(error?.message || String(error))}<br><br>Reload the page and try again.`);
         }
       });
 
